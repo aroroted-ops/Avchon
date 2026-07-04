@@ -1,0 +1,6 @@
+INFO:     Started server process [13264]
+INFO:     Waiting for application startup.
+2026-06-02 01:13:43,661  INFO      respiratory-api — Starting up — training fusion model ...
+2026-06-02 01:13:45,554  INFO      respiratory-api — Model ready in 1.89s — accepting requests.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)

@@ -1,0 +1,38 @@
+# Python artefacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test / CI
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Generated output
+*.png
+*.wav
+waveforms.png
+chest_motion.png
+
+# Docs (not needed in image)
+*.md
+
+# Git
+.git/
+.gitignore

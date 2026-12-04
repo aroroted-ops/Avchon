@@ -1,514 +1,243 @@
-# AI Medical Diagnostics System: Respiratory Condition Detection
+# Avchon — AI Respiratory Diagnostics System
 
-![Status](https://img.shields.io/badge/status-complete-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
+![Status](https://img.shields.io/badge/status-active-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue)
 
-A production-ready full-stack AI system for detecting respiratory medical conditions using multimodal machine learning. The system analyzes **audio** (respiratory sounds), **video** (breathing patterns), and **sensor** (accelerometer vibrations) data to provide comprehensive diagnostic predictions.
+A full-stack, multi-engine AI system for respiratory condition analysis using **audio** (respiratory sounds), **video** (chest-wall breathing motion), and **touch / accelerometer sensor** data.
 
----
+The repository includes a **Next.js 16 frontend** (`RespiAI`), a **Python/TensorFlow deep learning backend** (`backend/`), a **root Python Random Forest fusion engine + Docker monitoring stack** (`api.py`, `main.py`, `docker-compose.yml`), and a **zero-dependency C11 & C++17 native implementation** (`native/`).
 
-## 🎯 Features
-
-### Core Capabilities
-- ✅ **Multimodal AI Models**: 3 independent specialized models (Audio CNN, Video 3D-CNN, Sensor Dense Network)
-- ✅ **Ensemble Prediction**: Weighted voting (40% audio, 35% video, 25% sensor) for robust diagnosis
-- ✅ **Real-time Inference**: Sub-500ms prediction latency per diagnosis
-- ✅ **Graceful Degradation**: Works with any combination of input modalities
-- ✅ **Medical UI**: Next.js frontend with recording, playback, and real-time results display
-- ✅ **Production Backend**: FastAPI with CORS, logging, health checks, and error handling
-- ✅ **Comprehensive Documentation**: 6 technical guides + model architecture specs
-
-### Detectable Conditions (7 Classes)
-1. **Healthy Lungs** - Normal respiratory function
-2. **Asthma** - Airway narrowing and wheezing
-3. **Chronic Cough** - Persistent cough disorders
-4. **Pneumonia** - Lung tissue infection (high priority)
-5. **Hantavirus** - Severe respiratory virus (critical priority)
-6. **Bacterial Disease** - Bacterial respiratory infection
-7. **Viral Infection** - General viral respiratory disease
+> **Medical Disclaimer:** This software is strictly for **educational and research purposes only**. It is not a medical device and must not be used for clinical diagnosis or treatment decisions.
 
 ---
 
-## 🏗️ System Architecture
-
-### High-Level Overview
+## Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Frontend (Next.js + React)                   │
-│  Audio Recording │ Video Recording │ Sensor Collection          │
-│  Real-time Results Display         │ Diagnosis History          │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ HTTP/REST API
-                             │
-┌────────────────────────────▼────────────────────────────────────┐
-│                     Backend (FastAPI)                            │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │              ML Inference Pipeline                      │   │
-│  │  Audio Model    │  Video Model    │  Sensor Model      │   │
-│  │  (CNN)          │  (3D-CNN)       │  (Dense Network)   │   │
-│  └────────┬────────┴────────┬────────┴─────────┬──────────┘   │
-│           │                 │                   │               │
-│           └─────────────────┼───────────────────┘               │
-│                             │                                   │
-│                    ┌────────▼─────────┐                        │
-│                    │ Ensemble Voting  │                        │
-│                    │ Weighted Average │                        │
-│                    └────────┬─────────┘                        │
-│                             │                                   │
-│         ┌───────────────────▼────────────────────┐             │
-│         │  Final Diagnosis + Confidence Score   │             │
-│         └────────────────────────────────────────┘             │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Model Details
-
-| Component | Type | Input | Parameters | Inference Time |
-|-----------|------|-------|-----------|-----------------|
-| **Audio Model** | 2D CNN | Mel Spectrogram (128×431) | 28.4M | 50-100ms |
-| **Video Model** | 3D CNN | Frame Sequence (300×224×224) | 9M | 200-400ms |
-| **Sensor Model** | Dense NN | Features (17,) | 3.9K | <1ms |
-| **Ensemble** | Voting | 3×(7 scores) | — | 250-500ms |
-
----
-
-## 📦 Project Structure
-
-```
-Avchon/
-├── README.md                          # This file
-├── MODEL_ARCHITECTURE.md              # Detailed model specifications
-├── SETUP_GUIDE.md                     # Installation & deployment guide
-├── QUICK_REFERENCE.md                 # Command cheat sheet
-├── PROJECT_SUMMARY.md                 # High-level overview
-├── PROJECT_COMPLETION.md              # Feature checklist
-├── FRONTEND.md                        # Frontend components reference
-│
-├── backend/                           # Python/FastAPI backend
-│   ├── main.py                        # Server entry point
-│   ├── config.py                      # Configuration & constants
-│   ├── requirements.txt               # Python dependencies
-│   ├── README.md                      # Backend documentation
-│   │
-│   ├── ml_models/                     # ML model implementations
-│   │   ├── model_manager.py           # Ensemble manager
-│   │   ├── audio_model.py             # Audio CNN classifier
-│   │   ├── video_model.py             # Video 3D CNN classifier
-│   │   └── sensor_model.py            # Sensor dense network
-│   │
-│   ├── api/routes/
-│   │   └── diagnosis.py               # /api/diagnose endpoints
-│   │
-│   ├── data_pipeline/                 # Data processing
-│   │   ├── preprocessor.py            # Audio/video/sensor preprocessing
-│   │   ├── dataset_generator.py       # Synthetic data generation
-│   │   └── data_loader.py             # Data loading utilities
-│   │
-│   ├── train_audio_model.py           # Audio model training script
-│   ├── train_video_model.py           # Video model training script
-│   ├── train_sensor_model.py          # Sensor model training script
-│   ├── setup_data.py                  # Generate synthetic datasets
-│   └── verify_backend.py              # Backend verification script
-│
-├── app/                               # Next.js app directory
-│   └── page.tsx                       # Main diagnostic page
-│
-├── components/medical/                # React medical components
-│   ├── AudioRecorder.tsx              # Audio recording UI
-│   ├── VideoRecorder.tsx              # Video recording UI
-│   ├── SensorRecorder.tsx             # Sensor data collection UI
-│   ├── DiagnosisResult.tsx            # Results display component
-│   ├── DiagnosticSystem.tsx           # Main workflow orchestrator
-│   └── index.ts                       # Component exports
-│
-├── hooks/                             # React custom hooks
-│   ├── useAudioRecorder.ts            # Audio recording state management
-│   ├── useVideoRecorder.ts            # Video recording state management
-│   └── useSensorRecorder.ts           # Sensor data collection hook
-│
-├── lib/                               # Utilities & configuration
-│   ├── config.ts                      # Condition definitions & API config
-│   └── api-client.ts                  # API communication functions
-│
-├── package.json                       # Frontend dependencies
-├── tsconfig.json                      # TypeScript configuration
-└── next.config.mjs                    # Next.js configuration
+┌────────────────────────────────────────────────────────────────────┐
+│                   Next.js 16 Frontend (Port 3000)                  │
+│  AudioRecorder • VideoRecorder • SensorRecorder • DiagnosisResult  │
+│  Optional AI Assessment Route: POST /api/diagnose (app/api/...)    │
+└─────────────────────────────────┬──────────────────────────────────┘
+                                  │ HTTP / multipart/form-data
+          ┌───────────────────────┴───────────────────────┐
+          ▼                                               ▼
+┌──────────────────────────────────┐   ┌─────────────────────────────┐
+│   backend/ (FastAPI + Keras)     │   │ native/ (C11 & C++17)       │
+│   7 Respiratory Conditions       │   │ avchon_server (Unified API) │
+│   • Audio 2D CNN                 │   │ • Serves /api/diagnose*     │
+│   • Video 3D CNN                 │   │ • Serves root 8-class API   │
+│   • Sensor Dense NN              │   │ • Zero external deps        │
+│   • Weighted Ensemble (40/35/25) │   └─────────────────────────────┘
+└──────────────────────────────────┘
+          ▲
+          │ Alternative 8-class engine
+┌────────────────────────────────────────────────────────────────────┐
+│        Root Python Engine (api.py / main.py / fusion_engine.py)    │
+│  31 Engineered Features (13 Audio + 9 Touch + 9 Video)             │
+│  StandardScaler + Calibrated 300-Tree RandomForestClassifier       │
+│  Docker Compose: FastAPI + Nginx + Prometheus + Grafana            │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Quick Start
+## Detectable Conditions
 
-### Prerequisites
-- **Node.js** 18+ (frontend)
-- **Python** 3.8+ (backend)
-- **FFmpeg** (for video processing)
-- **Git**
+Because the repository contains both the **7-class deep learning backend** and the **8-class clinical fusion engine**, each engine classifies its respective condition set:
 
-### 1️⃣ Clone Repository
+### 1. `backend/` & Frontend (`7` Classes)
+1. **Healthy Lungs** (`healthy_lungs`) — Normal respiratory function
+2. **Asthma** (`asthma`) — Chronic inflammatory airway disease
+3. **Pneumonia** (`pneumonia`) — Lung infection with inflammation
+4. **Dry Cough** (`cough_dry`) — Persistent cough without mucus
+5. **Wet Cough** (`cough_wet`) — Cough with mucus/phlegm
+6. **Hantavirus** (`hantavirus`) — Severe viral respiratory disease
+7. **Bacterial Infection** (`bacterial_respiratory_disease`) — Bacterial respiratory disease
+
+### 2. Root Python Engine (`conditions.py`) & Native `avchon_cli` / `avchon_server` (`8` Classes)
+1. **Normal** (`normal`) — Severity 0
+2. **Pneumonia** (`pneumonia`) — Severity 3
+3. **Asthma** (`asthma`) — Severity 2
+4. **COPD / Emphysema** (`copd`) — Severity 3
+5. **Pleural Effusion** (`pleural_effusion`) — Severity 3
+6. **Pneumothorax** (`pneumothorax`) — Severity 4
+7. **Acute Bronchitis** (`bronchitis`) — Severity 1
+8. **Pulmonary Oedema** (`pulmonary_edema`) — Severity 4
+
+---
+
+## Quick Start
+
+### 1. Run the Frontend (Next.js 16)
 
 ```bash
-git clone https://github.com/yourusername/Avchon.git
-cd Avchon
+pnpm install        # or: npm install
+pnpm dev            # or: npm run dev
 ```
 
-### 2️⃣ Setup Backend
+Frontend runs at `http://localhost:3000` and reads `NEXT_PUBLIC_API_BASE_URL` from `.env.local` (default: `http://localhost:8000/api`).
+
+### 2. Choose & Start a Backend on Port 8000
+
+#### Option A — Native C11/C++17 Unified Server (Zero Dependencies, Fastest)
+
+```bash
+cd native
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+./build/avchon_server --host 0.0.0.0 --port 8000
+```
+
+#### Option B — Python Deep Learning Backend (`backend/`)
 
 ```bash
 cd backend
-
-# Install Python dependencies
 pip install -r requirements.txt
-
-# Generate synthetic training data
 python setup_data.py
-
-# Train the three models
 python train_audio_model.py
 python train_video_model.py
 python train_sensor_model.py
-
-# Start API server (runs on http://localhost:8000)
 python main.py
 ```
 
-### 3️⃣ Setup Frontend
+#### Option C — Root Python Fusion Engine (`api.py` / `main.py`)
 
 ```bash
-cd ..
-
-# Install Node dependencies
-npm install
-# or if using pnpm
-pnpm install
-
-# Start development server (runs on http://localhost:3000)
-npm run dev
+uv sync
+uv run uvicorn api:app --reload --port 8000
+# Or CLI demo / evaluation:
+uv run python main.py demo
+uv run python main.py accuracy
 ```
 
-### 4️⃣ Access the Application
-
-Open your browser and navigate to:
-```
-http://localhost:3000
-```
-
-You'll see the diagnostic interface with three tabs:
-- 🎤 **Audio Recorder** - Record respiratory sounds
-- 🎥 **Video Recorder** - Record breathing patterns
-- 📱 **Sensor Reader** - Collect accelerometer data
-
----
-
-## 📡 API Endpoints
-
-### Health Check
-```http
-GET /health
-```
-Returns server status and model availability.
-
-### Multimodal Diagnosis (Recommended)
-```http
-POST /api/diagnose
-Content-Type: multipart/form-data
-
-Parameters:
-- audio_file: WAV file (optional)
-- video_file: MP4 file (optional)
-- sensor_data: JSON string (optional)
-
-Example:
-curl -X POST http://localhost:8000/api/diagnose \
-  -F "audio_file=@respiratory_sound.wav" \
-  -F "video_file=@breathing_video.mp4" \
-  -F "sensor_data={\"x\":[...],\"y\":[...],\"z\":[...]}"
-```
-
-Response:
-```json
-{
-  "success": true,
-  "prediction": "asthma",
-  "confidence": 0.87,
-  "scores": {
-    "audio": 0.85,
-    "video": 0.89,
-    "sensor": 0.86
-  },
-  "modality_details": [
-    {
-      "condition": "asthma",
-      "confidence": 0.85,
-      "modality": "audio"
-    },
-    {
-      "condition": "asthma",
-      "confidence": 0.89,
-      "modality": "video"
-    },
-    {
-      "condition": "asthma",
-      "confidence": 0.86,
-      "modality": "sensor"
-    }
-  ],
-  "meets_threshold": true
-}
-```
-
-### Single Modality Diagnosis
-```http
-POST /api/diagnose/audio-only
-POST /api/diagnose/video-only
-POST /api/diagnose/sensor-only
-```
-
----
-
-## 🛠️ Configuration
-
-### Backend Configuration (`backend/config.py`)
-
-```python
-# Audio Settings
-SAMPLE_RATE = 22050          # Hz
-AUDIO_DURATION = 10          # seconds
-N_MELS = 128                 # mel spectrogram bands
-N_FFTX = 2048                # FFT size
-
-# Video Settings
-VIDEO_FRAME_RATE = 30        # fps
-VIDEO_DURATION = 10          # seconds
-VIDEO_HEIGHT = 224           # pixels
-VIDEO_WIDTH = 224            # pixels
-
-# Sensor Settings
-SENSOR_SAMPLE_RATE = 50      # Hz
-SENSOR_CHANNELS = 3          # X, Y, Z
-
-# Ensemble Weights
-AUDIO_WEIGHT = 0.40
-VIDEO_WEIGHT = 0.35
-SENSOR_WEIGHT = 0.25
-CONFIDENCE_THRESHOLD = 0.60
-```
-
-### Frontend Configuration (`lib/config.ts`)
-
-```typescript
-export const API_ENDPOINTS = {
-  BASE: process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api',
-  DIAGNOSE: '/diagnose',
-  DIAGNOSE_AUDIO: '/diagnose/audio-only',
-  DIAGNOSE_VIDEO: '/diagnose/video-only',
-  DIAGNOSE_SENSOR: '/diagnose/sensor-only',
-};
-
-export const RESPIRATORY_CONDITIONS = {
-  // Maps condition IDs to metadata
-  healthy_lungs: { name: 'Healthy Lungs', severity: 'low', ... },
-  asthma: { name: 'Asthma', severity: 'medium', ... },
-  // ...
-};
-```
-
----
-
-## 📊 Model Details
-
-### Audio Model (CNN)
-- **Input**: Mel spectrograms (128 mel bands × ~431 time frames)
-- **Architecture**: 3 convolutional blocks with batch norm and max pooling
-- **Output**: 7-class probability distribution
-- **Best for**: Detecting acoustic signatures (wheezing, crackles, rales)
-- **Accuracy**: ~82-88% (on synthetic data)
-
-### Video Model (3D CNN)
-- **Input**: Video frame sequences (300 frames × 224×224 pixels)
-- **Preprocessing**: Optical flow for motion capture
-- **Architecture**: 3D convolutions (C3D) for spatiotemporal features
-- **Output**: 7-class probability distribution
-- **Best for**: Detecting visible breathing patterns and chest movement
-- **Accuracy**: ~75-82% (on synthetic data)
-
-### Sensor Model (Dense Network)
-- **Input**: 17 statistical features from accelerometer (mean, std, max, min, median per axis + magnitude)
-- **Architecture**: 3 dense layers with batch norm and dropout
-- **Output**: 7-class probability distribution
-- **Best for**: Edge-device deployment, lightweight inference
-- **Accuracy**: ~65-75% (on synthetic data)
-
-### Ensemble Voting
-- **Strategy**: Weighted average of model scores
-- **Weights**: 40% audio + 35% video + 25% sensor
-- **Handling missing modalities**: Automatic weight renormalization
-- **Expected accuracy**: ~88-92% (ensemble > individual models)
-
-See **MODEL_ARCHITECTURE.md** for comprehensive technical specifications.
-
----
-
-## 📚 Documentation
-
-| Document | Purpose |
-|----------|---------|
-| **MODEL_ARCHITECTURE.md** | Detailed model specs, mathematical formulations, layer-by-layer breakdown |
-| **SETUP_GUIDE.md** | Step-by-step installation, deployment, troubleshooting |
-| **FRONTEND.md** | Component reference, hooks documentation, usage examples |
-| **QUICK_REFERENCE.md** | Command cheat sheet, common tasks, quick lookup |
-| **PROJECT_SUMMARY.md** | High-level overview, system design decisions |
-| **PROJECT_COMPLETION.md** | Feature checklist, what's implemented vs. pending |
-
----
-
-## 🔧 Development
-
-### Running Tests
+#### Option D — Docker Compose (Root API + Nginx + Prometheus + Grafana)
 
 ```bash
-# Backend verification
-cd backend
-python verify_backend.py
-
-# Frontend linting
-npm run lint
+docker compose up --build -d
+# or: make compose-up
 ```
 
-### Building for Production
+> Note: Grafana in `docker-compose.yml` uses port `3000`. If running the Next.js dev server simultaneously, pass `-p 3001` to Next.js.
+
+---
+
+## Repository Structure
+
+```
+Avchon/
+├── README.md                     # Project overview (this file)
+├── SETUP_GUIDE.md                # Full setup, training, Docker, and CMake guide
+├── MODEL_ARCHITECTURE.md         # Specs for backend CNN/Dense models & 31-feature FusionEngine
+├── FRONTEND.md                   # Next.js components, hooks, and API integration
+├── QUICK_REFERENCE.md            # Cheat sheet of commands, endpoints, and configs
+├── PROJECT_SUMMARY.md            # High-level technical summary
+├── PROJECT_COMPLETION.md         # Implementation checklist
+│
+├── app/                          # Next.js App Router (page.tsx, api/diagnose/route.ts)
+├── components/                   # UI primitives, medical/ recorders, diagnostic views
+├── hooks/                        # useAudioRecorder, useVideoRecorder, useSensorRecorder
+├── lib/                          # config.ts, api-client.ts, diagnostic-context.tsx, types.ts
+│
+├── backend/                      # FastAPI + TensorFlow/Keras 7-class service
+│   ├── main.py                   # Server entry point
+│   ├── config.py                 # Parameters & ensemble weights (0.40 / 0.35 / 0.25)
+│   ├── api/                      # routes/diagnosis.py & routes.py
+│   ├── ml_models/                # model_manager.py, audio_model.py, video_model.py, sensor_model.py
+│   ├── data_pipeline/            # data_loader.py, preprocessor.py, dataset_generator.py
+│   ├── train_*.py                # Training scripts
+│   ├── setup_data.py             # Synthetic data generator
+│   ├── verify_backend.py         # Module verification script
+│   └── README.md                 # Backend documentation
+│
+├── native/                       # C11 & C++17 native engine
+│   ├── CMakeLists.txt            # Builds avchon_cli, avchon_server, avchon_backend_cli, avchon_tests
+│   ├── include/avchon/           # Public C11 & C++17 headers
+│   ├── src/c/                    # DSP (FFT, Mel, Butterworth), audio/touch/video analyzers
+│   ├── src/cpp/                  # RandomForest, FusionEngine, NeuralNet, JSON, HTTP server
+│   ├── tests/test_native.cpp     # Unit & integration tests
+│   └── README.md                 # Native engine documentation
+│
+├── api.py                        # Root FastAPI app (8-class FusionEngine)
+├── main.py                       # Root CLI (demo, accuracy, plot)
+├── conditions.py                 # 8-class clinical database
+├── config.py                     # Root Pydantic settings
+├── audio_analyzer.py             # 13-feature acoustic extractor & simulator
+├── touch_analyzer.py             # 9-feature percussion/fremitus/expansion analyzer
+├── video_analyzer.py             # 9-feature chest-motion analyzer
+├── fusion_engine.py              # 31-feature calibrated RandomForest pipeline
+├── download_dataset.py           # Kaggle Respiratory Sound Database downloader
+├── pyproject.toml & uv.lock      # Python dependency specification
+├── Makefile                      # Local, Docker, Kubernetes, and smoke-test targets
+├── Dockerfile                    # Multi-stage Python 3.12-slim container
+├── docker-compose.yml            # api + nginx + prometheus + grafana
+├── nginx.conf                    # Reverse proxy configuration
+└── prometheus.yml                # Metrics scrape configuration
+```
+
+---
+
+## Key API Endpoints
+
+### Multimodal Backend / Native Server (`/api/*`)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | Health check |
+| `GET` | `/models/status` | Model load/readiness status |
+| `POST` | `/api/diagnose` | Multimodal diagnosis (`audio_file`, `video_file`, `sensor_data`) |
+| `POST` | `/api/diagnose/audio-only` | Audio-only diagnosis (served by `avchon_server`; defined in `backend/api/routes.py`) |
+| `POST` | `/api/diagnose/video-only` | Video-only diagnosis (served by `avchon_server`; defined in `backend/api/routes.py`) |
+| `POST` | `/api/diagnose/sensor-only` | Sensor-only diagnosis (served by `avchon_server`; defined in `backend/api/routes.py`) |
+
+### Root Fusion API (`api.py` & `avchon_server`)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | Liveness probe |
+| `GET` | `/ready` | Readiness probe (`503` until trained/loaded) |
+| `GET` | `/conditions` | List all 8 conditions and severity metadata |
+| `POST` | `/diagnose` | JSON diagnosis (`condition_hint` + optional `touch_sensor` overrides) |
+| `POST` | `/diagnose/upload` | Multipart WAV/MP4/touch sensor upload diagnosis |
+| `GET` | `/waveform/{condition}` | Simulated audio waveform (`duration_s` query param) |
+| `GET` | `/motion/{condition}` | Simulated 30 fps chest-motion signal |
+| `GET` | `/accuracy` | Synthetic held-out classification report |
+
+---
+
+## Testing & Verification
 
 ```bash
-# Frontend build
-npm run build
-npm run start
+# Native C11/C++17 unit and integration tests
+cd native && cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j && ctest --test-dir build --output-on-failure
 
-# Backend deployment
-# See SETUP_GUIDE.md for cloud deployment options
-```
+# Backend structure check
+cd backend && python verify_backend.py
 
-### Training with Real Data
+# Root engine CLI evaluation
+python main.py accuracy
 
-Replace synthetic data with your own:
-
-```bash
-# 1. Place real data in backend/data/raw/
-backend/data/raw/
-├── audio/
-│   ├── asthma/
-│   ├── healthy_lungs/
-│   └── ...
-├── video/
-│   └── ...
-└── sensor/
-    └── sensor_data.json
-
-# 2. Retrain models
-cd backend
-python train_audio_model.py
-python train_video_model.py
-python train_sensor_model.py
+# Frontend lint & build
+pnpm lint && pnpm build
 ```
 
 ---
 
-## 📈 Performance Metrics
+## Documentation Index
 
-### Inference Speed
-- **Audio model**: 50-100ms
-- **Video model**: 200-400ms (including optical flow)
-- **Sensor model**: <1ms
-- **Total (ensemble)**: 250-500ms
-
-### Accuracy (Synthetic Data)
-- **Audio**: 82-88%
-- **Video**: 75-82%
-- **Sensor**: 65-75%
-- **Ensemble**: 88-92% ✅
-
-*Note: Performance on real data depends on dataset quality and model fine-tuning*
-
-### Computational Requirements
-- **GPU**: Optional (NVIDIA with CUDA recommended for video processing)
-- **RAM**: 4GB minimum (8GB recommended)
-- **Disk**: 2GB for models + dependencies
+| Document | Focus |
+|----------|-------|
+| [SETUP_GUIDE.md](SETUP_GUIDE.md) | Step-by-step setup across Python, Next.js, Docker, and CMake |
+| [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) | Deep learning architectures (`backend/`), C++17 neural nets (`native/`), and 31-feature `FusionEngine` |
+| [FRONTEND.md](FRONTEND.md) | Next.js components, custom hooks, AI route, and API integration |
+| [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Command cheat sheet and endpoint reference |
+| [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | High-level system architecture and capabilities |
+| [PROJECT_COMPLETION.md](PROJECT_COMPLETION.md) | Feature and component completion checklist |
+| [backend/README.md](backend/README.md) | Deep learning backend guide |
+| [native/README.md](native/README.md) | C11 & C++17 native engine guide |
 
 ---
 
-## 🏥 Medical Use Disclaimer
+## License
 
-⚠️ **IMPORTANT**: This system is designed for **educational and research purposes only**. It should NOT be used for clinical diagnosis without:
-
-1. Validation by qualified medical professionals
-2. Integration with medical review processes
-3. HIPAA compliance (if handling patient data)
-4. Regulatory approval (FDA, CE, etc.)
-5. Comprehensive training on real medical datasets
-
-Always consult with healthcare professionals before deploying this system for patient care.
-
----
-
-## 🚧 Future Enhancements
-
-### Short Term
-- [ ] Real dataset integration (medical audio/video datasets)
-- [ ] Model fine-tuning on production data
-- [ ] User authentication & patient records
-- [ ] Results export to PDF
-- [ ] Multi-language support
-
-### Medium Term
-- [ ] Mobile app (React Native)
-- [ ] Advanced analytics dashboard
-- [ ] Historical trend analysis
-- [ ] Severity prediction
-- [ ] EHR/EMR integration
-
-### Long Term
-- [ ] Transfer learning from pretrained models
-- [ ] Attention mechanisms for interpretability
-- [ ] LSTM/Transformer for temporal sequences
-- [ ] Federated learning for privacy
-- [ ] HIPAA-compliant cloud deployment
-
----
-
-## 📝 License
-
-MIT License - See LICENSE file for details
-
----
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## 💬 Support
-
-For questions or issues:
-- 📧 Email: support@example.com
-- 💬 GitHub Issues: [Open an issue](https://github.com/yourusername/Avchon/issues)
-- 📖 Documentation: See guides above
-
----
-
-## 🙏 Acknowledgments
-
-- Built with [FastAPI](https://fastapi.tiangolo.com/)
-- Frontend with [Next.js](https://nextjs.org/) & [React](https://react.dev/)
-- ML with [TensorFlow](https://tensorflow.org/) & [Keras](https://keras.io/)
-- Audio processing with [librosa](https://librosa.org/)
-- Computer vision with [OpenCV](https://opencv.org/)
-
----
-
-**Last Updated**: 2024  
-**Status**: ✅ Complete and Production-Ready
+MIT License — provided for educational and research purposes.

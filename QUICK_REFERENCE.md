@@ -1,8 +1,23 @@
-# 🏥 AI Medical Diagnostics System - Quick Reference
+# AI Medical Diagnostics System — Quick Reference
 
-## 🚀 30-Second Start
+## Quick Start Commands
 
-### Terminal 1 - Backend
+### 1. Frontend (Next.js 16)
+```bash
+pnpm install        # or: npm install
+pnpm dev            # http://localhost:3000
+```
+
+### 2. Native C11/C++17 Unified Server (Zero Dependencies)
+```bash
+cd native
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+./build/avchon_server --host 0.0.0.0 --port 8000
+```
+
+### 3. Deep Learning Backend (`backend/`)
 ```bash
 cd backend
 pip install -r requirements.txt
@@ -10,395 +25,209 @@ python setup_data.py
 python train_audio_model.py
 python train_video_model.py
 python train_sensor_model.py
-python main.py
+python verify_backend.py
+python main.py      # http://localhost:8000
 ```
 
-### Terminal 2 - Frontend
+### 4. Root Python Fusion Engine (`uv` / `Makefile` / Docker)
 ```bash
-npm install
-npm run dev
-```
+uv sync
+uv run python main.py demo          # CLI demo across 8 conditions
+uv run python main.py accuracy      # Classification report
+uv run uvicorn api:app --reload --port 8000
 
-### Browser
-Open: **http://localhost:3000**
-
----
-
-## 📊 System Architecture
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                  Next.js Frontend (3000)                 │
-├─────────────────────────────────────────────────────────┤
-│  • AudioRecorder   • VideoRecorder   • SensorRecorder    │
-│  • DiagnosticSystem • DiagnosisResult • useHooks         │
-└────────────────────┬────────────────────────────────────┘
-                     │ HTTP POST
-                     ↓
-┌─────────────────────────────────────────────────────────┐
-│                 FastAPI Backend (8000)                   │
-├─────────────────────────────────────────────────────────┤
-│  • /api/diagnose   • /api/diagnose/audio-only            │
-│  • /api/diagnose/video-only   • /api/diagnose/sensor    │
-└────────────────────┬────────────────────────────────────┘
-                     │
-        ┌────────────┼────────────┐
-        ↓            ↓            ↓
-   ┌─────────┐  ┌─────────┐  ┌─────────┐
-   │  Audio  │  │  Video  │  │ Sensor  │
-   │ Model   │  │ Model   │  │ Model   │
-   │ (CNN)   │  │(3D CNN) │  │(Dense)  │
-   └────┬────┘  └────┬────┘  └────┬────┘
-        │            │            │
-        └────────────┼────────────┘
-                     ↓
-           ┌──────────────────┐
-           │ Ensemble Manager │
-           │  (Weighted Vote) │
-           │ 40% + 35% + 25%  │
-           └────────┬─────────┘
-                    ↓
-         ┌─────────────────────┐
-         │  Final Prediction   │
-         │  + Confidence       │
-         │  + Severity Level   │
-         └──────────┬──────────┘
-                    ↓
-         ┌─────────────────────┐
-         │   JSON Response     │
-         └──────────┬──────────┘
-                    │
-                    ↓ HTTP Response
-         ┌─────────────────────┐
-         │ DiagnosisResult UI  │
-         │  (Frontend Display) │
-         └─────────────────────┘
+# Docker Compose (api:8000, nginx:80, prometheus:9090, grafana:3000)
+docker compose up --build -d
 ```
 
 ---
 
-## 🎯 Supported Conditions (7)
+## Supported Conditions
 
-| Condition | Icon | Severity | Notes |
-|-----------|------|----------|-------|
-| Healthy Lungs | 🫁 | Low | Normal breathing |
-| Asthma | ⚠️ | Medium | Chronic airway disease |
-| Pneumonia | 🚨 | High | Lung infection |
-| Cough (Dry) | 😤 | Low | No mucus |
-| Cough (Wet) | 😷 | Medium | With phlegm |
-| Hantavirus | 🦠 | Critical | Severe viral infection |
-| Bacterial Infection | ⚠️ | High | Bacterial disease |
+### `backend/` & Frontend (7 Classes)
 
----
+| Condition Key | Name | Severity |
+|---------------|------|----------|
+| `healthy_lungs` | Healthy Lungs | Low |
+| `asthma` | Asthma | Medium |
+| `pneumonia` | Pneumonia | High |
+| `cough_dry` | Dry Cough | Low |
+| `cough_wet` | Wet Cough | Medium |
+| `hantavirus` | Hantavirus | Critical |
+| `bacterial_respiratory_disease` | Bacterial Infection | High |
 
-## 📁 Key Files
+### Root `conditions.py` & Native `avchon_cli` (8 Classes)
 
-### Backend (Python)
-| File | Purpose | Size |
-|------|---------|------|
-| `main.py` | FastAPI app | ~2KB |
-| `config.py` | Configuration | ~1.5KB |
-| `ml_models/audio_model.py` | Audio CNN | ~3.5KB |
-| `ml_models/video_model.py` | Video 3D CNN | ~4KB |
-| `ml_models/sensor_model.py` | Sensor Dense | ~3.8KB |
-| `ml_models/model_manager.py` | Ensemble | ~3.2KB |
-| `train_audio_model.py` | Train audio | ~4.9KB |
-| `train_video_model.py` | Train video | ~5.6KB |
-| `train_sensor_model.py` | Train sensor | ~4.2KB |
-
-### Frontend (React/TypeScript)
-| File | Purpose | Size |
-|------|---------|------|
-| `app/page.tsx` | Main page | ~1.5KB |
-| `components/medical/AudioRecorder.tsx` | Audio UI | ~2.9KB |
-| `components/medical/VideoRecorder.tsx` | Video UI | ~3.2KB |
-| `components/medical/SensorRecorder.tsx` | Sensor UI | ~3.8KB |
-| `components/medical/DiagnosisResult.tsx` | Results UI | ~6.1KB |
-| `components/medical/DiagnosticSystem.tsx` | Main system | ~6.2KB |
-| `hooks/useAudioRecorder.ts` | Audio hook | ~2.9KB |
-| `hooks/useVideoRecorder.ts` | Video hook | ~3.2KB |
-| `hooks/useSensorRecorder.ts` | Sensor hook | ~3KB |
-| `lib/config.ts` | Config | ~1.6KB |
-| `lib/api-client.ts` | API client | ~2.5KB |
+| Condition Key | Name | Severity (0–4) |
+|---------------|------|----------------|
+| `normal` | Normal | 0 (None) |
+| `bronchitis` | Acute Bronchitis | 1 (Mild) |
+| `asthma` | Asthma | 2 (Moderate) |
+| `pneumonia` | Pneumonia | 3 (Severe) |
+| `copd` | COPD / Emphysema | 3 (Severe) |
+| `pleural_effusion` | Pleural Effusion | 3 (Severe) |
+| `pneumothorax` | Pneumothorax | 4 (Critical) |
+| `pulmonary_edema` | Pulmonary Oedema | 4 (Critical) |
 
 ---
 
-## 💾 API Endpoints
+## Key Files
 
-### Diagnosis Endpoints
+### Root Python & DevOps
+| File | Purpose |
+|------|---------|
+| `api.py` | Root FastAPI app (8-class `FusionEngine`) |
+| `main.py` | Root CLI (`demo`, `accuracy`, `plot`) |
+| `conditions.py` | 8-class clinical metadata database |
+| `config.py` | Root Pydantic `Settings` |
+| `audio_analyzer.py` | 13-feature acoustic analyzer |
+| `touch_analyzer.py` | 9-feature touch/percussion analyzer |
+| `video_analyzer.py` | 9-feature chest-motion analyzer |
+| `fusion_engine.py` | 31-feature calibrated `RandomForestClassifier` |
+| `download_dataset.py` | Kaggle ICBHI dataset downloader |
+| `pyproject.toml` / `uv.lock` | Python project & lockfile |
+| `Dockerfile` / `docker-compose.yml` | Container & monitoring stack |
+| `Makefile` | Local, Docker, K8s, and smoke-test targets |
 
-#### 1. Multimodal Diagnosis
+### `backend/` (FastAPI + TensorFlow/Keras)
+| File | Purpose |
+|------|---------|
+| `backend/main.py` | FastAPI server entry point |
+| `backend/config.py` | Audio/video/sensor & training config |
+| `backend/api/routes/diagnosis.py` | Active `/api/diagnose` route |
+| `backend/api/routes.py` | Multimodal & single-modality route definitions |
+| `backend/ml_models/model_manager.py` | Weighted ensemble (`0.40` / `0.35` / `0.25`) |
+| `backend/ml_models/audio_model.py` | Audio CNN wrapper |
+| `backend/ml_models/video_model.py` | Video 3D CNN wrapper |
+| `backend/ml_models/sensor_model.py` | Sensor Dense NN wrapper |
+| `backend/setup_data.py` | Synthetic dataset generator |
+| `backend/train_*.py` | Model training scripts |
+| `backend/verify_backend.py` | Import & structure check |
+
+### `native/` (C11 & C++17)
+| File / Target | Purpose |
+|---------------|---------|
+| `native/CMakeLists.txt` | Build configuration (`avchon_c`, `avchon_cpp`) |
+| `avchon_cli` | Root CLI (`demo`, `accuracy`, `export`) |
+| `avchon_server` | Unified HTTP/1.1 server (`/diagnose*` + `/api/diagnose*`) |
+| `avchon_backend_cli` | Backend ML CLI (`setup-data`, `train-sensor`, `verify`) |
+| `avchon_tests` | CTest unit & integration suite |
+
+### Frontend (Next.js 16 / React 19)
+| File | Purpose |
+|------|---------|
+| `app/page.tsx` | Main `RespiAI` page |
+| `app/api/diagnose/route.ts` | Next.js AI assessment API route |
+| `components/medical/DiagnosticSystem.tsx` | Main workflow orchestrator |
+| `components/medical/AudioRecorder.tsx` | Audio recording UI |
+| `components/medical/VideoRecorder.tsx` | Video recording UI |
+| `components/medical/SensorRecorder.tsx` | Accelerometer data UI |
+| `components/medical/DiagnosisResult.tsx` | Results display |
+| `hooks/useAudioRecorder.ts` | Audio recording hook |
+| `hooks/useVideoRecorder.ts` | Video recording hook |
+| `hooks/useSensorRecorder.ts` | Sensor recording hook |
+| `lib/config.ts` | Condition metadata & API endpoints |
+| `lib/api-client.ts` | Multipart API client |
+
+---
+
+## API Endpoints
+
+### Multimodal Backend / Native Server (`/api/*`)
 ```http
-POST /api/diagnose
-Content-Type: multipart/form-data
-
-audio_file: File (optional)
-video_file: File (optional)
-sensor_data: JSON (optional)
-
-Response:
-{
-  "success": true,
-  "prediction": "asthma",
-  "confidence": 0.87,
-  "scores": {
-    "audio": 0.85,
-    "video": 0.89,
-    "sensor": 0.86
-  }
-}
+GET  /health
+GET  /models/status
+GET  /docs                       # FastAPI Swagger UI
+POST /api/diagnose               # multipart/form-data: audio_file, video_file, sensor_data
+POST /api/diagnose/audio-only    # served by avchon_server (defined in backend/api/routes.py)
+POST /api/diagnose/video-only    # served by avchon_server (defined in backend/api/routes.py)
+POST /api/diagnose/sensor-only   # served by avchon_server (defined in backend/api/routes.py)
 ```
 
-#### 2. Audio Only
+### Root Fusion API (`api.py` & `avchon_server`)
 ```http
-POST /api/diagnose/audio-only
-Content-Type: multipart/form-data
-audio_file: File
-```
-
-#### 3. Video Only
-```http
-POST /api/diagnose/video-only
-Content-Type: multipart/form-data
-video_file: File
-```
-
-#### 4. Sensor Only
-```http
-POST /api/diagnose/sensor-only
-Content-Type: multipart/form-data
-sensor_data: JSON string
-```
-
-### Info Endpoints
-
-```http
-GET /health
-GET /models/status
-GET /docs (Swagger UI)
+GET  /health
+GET  /ready
+GET  /conditions
+POST /diagnose                   # JSON: {"condition_hint": "pneumonia", "touch_sensor": {...}}
+POST /diagnose/upload            # multipart: audio_file (required), video_file, touch_sensor_json
+GET  /waveform/{condition}?duration_s=3.0
+GET  /motion/{condition}
+GET  /accuracy
 ```
 
 ---
 
-## 🎛️ Configuration
+## Key Configuration
 
-### Backend (`backend/config.py`)
+### `backend/config.py`
 ```python
-# Audio
 SAMPLE_RATE = 22050
 AUDIO_DURATION = 10
 N_MELS = 128
+N_FFTX = 2048
 
-# Video
+VIDEO_FRAME_RATE = 30
+VIDEO_DURATION = 10
 VIDEO_HEIGHT = 224
 VIDEO_WIDTH = 224
-VIDEO_FRAME_RATE = 30
 
-# Training
-BATCH_SIZE = 32
-EPOCHS = 50
-LEARNING_RATE = 0.001
+SENSOR_SAMPLE_RATE = 100
+SENSOR_CHANNELS = 3
 
-# Ensemble weights
-AUDIO_WEIGHT = 0.4      # 40%
-VIDEO_WEIGHT = 0.35     # 35%
-SENSOR_WEIGHT = 0.25    # 25%
+AUDIO_WEIGHT = 0.4
+VIDEO_WEIGHT = 0.35
+SENSOR_WEIGHT = 0.25
+CONFIDENCE_THRESHOLD = 0.6
 ```
 
-### Frontend (`.env.local`)
+### `.env.local`
 ```bash
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
 ```
 
 ---
 
-## 🧪 Testing
+## Testing & Smoke Checks
 
-### Generate Synthetic Data
 ```bash
-cd backend
-python setup_data.py
-# Creates: audio, video, sensor samples
-```
+# Native C/C++ tests
+cd native && ctest --test-dir build --output-on-failure
 
-### Train Models
-```bash
-python train_audio_model.py
-python train_video_model.py
-python train_sensor_model.py
-# Generates: .h5 model files
-```
+# Backend imports
+cd backend && python verify_backend.py
 
-### Verify Backend
-```bash
-python verify_backend.py
-# Checks all imports
-```
-
-### Test API
-```bash
+# Live API checks
 curl http://localhost:8000/health
 curl http://localhost:8000/models/status
-open http://localhost:8000/docs
+
+# Frontend checks
+pnpm lint && pnpm build
 ```
 
 ---
 
-## 📊 Response Example
+## Quick Troubleshooting
 
-```json
-{
-  "success": true,
-  "prediction": "pneumonia",
-  "confidence": 0.92,
-  "scores": {
-    "audio": 0.88,
-    "video": 0.95,
-    "sensor": 0.89
-  }
-}
-```
-
-**Display Format:**
-```
-🚨 PNEUMONIA
-Confidence: 92%
-
-Audio Score:  88% ████████░░
-Video Score:  95% █████████░
-Sensor Score: 89% ████████░░
-
-Severity: HIGH
-⚠️ Medical Attention Recommended
-```
+| Issue | Fix |
+|-------|-----|
+| TensorFlow install fails on Python 3.12+ | Use Python 3.9–3.11 for `backend/`, or run `uv sync` (`api.py`) / `native/avchon_server` |
+| API connection error in frontend | Start `backend/main.py` or `avchon_server` on port `8000`; check `.env.local` |
+| Port 3000 conflict with Docker Grafana | Run Next.js on `3001` (`pnpm dev -- -p 3001`) or remap Grafana port in `docker-compose.yml` |
+| Mock predictions returned | Train models (`backend/train_*.py`) or pass weights via `avchon_server --weights-dir` |
+| No sensor data in desktop browser | `DeviceMotionEvent` requires mobile/sensor hardware and secure context (HTTPS/`localhost`) |
 
 ---
 
-## 🔌 Dependencies
+## Documentation Files
 
-### Backend (Python)
-- `fastapi` - Web framework
-- `tensorflow` - Deep learning
-- `librosa` - Audio processing
-- `opencv-python` - Video processing
-- `numpy`, `pandas`, `scipy` - Data science
-- `scikit-learn` - ML utilities
-
-### Frontend (Node.js)
-- `next` - React framework
-- `react` - UI library
-- `typescript` - Type safety
-- `tailwindcss` - Styling
-- `lucide-react` - Icons
-- `sonner` - Notifications
-
----
-
-## 📖 Documentation Files
-
-| File | Content | Read Time |
-|------|---------|-----------|
-| `PROJECT_SUMMARY.md` | Overview & architecture | 10 min |
-| `SETUP_GUIDE.md` | Complete setup & deployment | 15 min |
-| `BACKEND.md` | Backend docs & API | 10 min |
-| `FRONTEND.md` | Frontend components & hooks | 10 min |
-| `PROJECT_COMPLETION.md` | Completion checklist | 5 min |
-| `QUICK_REFERENCE.md` | This file | 5 min |
-
----
-
-## 🐛 Quick Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Backend won't start | Check Python 3.8+, run `pip install -r requirements.txt` |
-| Frontend won't start | Check Node 16+, run `npm install` |
-| No models found | Run `python setup_data.py` and train scripts |
-| API connection error | Check backend running, verify `.env.local` URL |
-| Microphone permission | Check browser permissions, use HTTPS |
-| No sensor data | Device may lack accelerometer |
-
----
-
-## 🎯 Common Tasks
-
-### Add New Condition
-1. Edit `backend/config.py` - Add to `RESPIRATORY_CONDITIONS`
-2. Add training data in `backend/data/raw/audio/condition_name/`
-3. Retrain models with `python train_*.py`
-4. Update `lib/config.ts` in frontend
-
-### Deploy to Production
-1. Build frontend: `npm run build`
-2. Set production `.env` variables
-3. Deploy both to cloud (Vercel, AWS, etc.)
-4. Use HTTPS and proper CORS
-5. Add authentication layer
-
-### Improve Model Accuracy
-1. Collect more real training data
-2. Tune hyperparameters in `config.py`
-3. Try different model architectures
-4. Use data augmentation
-5. Implement cross-validation
-
----
-
-## 📱 Browser Compatibility
-
-### Required APIs
-- ✅ `getUserMedia` - Audio/video capture
-- ✅ `DeviceMotionEvent` - Sensor access
-- ✅ `MediaRecorder` - Audio/video encoding
-- ✅ `FormData` - File upload
-
-### Tested On
-- ✅ Chrome 90+
-- ✅ Firefox 88+
-- ✅ Safari 14+
-- ✅ Edge 90+
-
----
-
-## 💡 Tips
-
-1. **Recording Quality**
-   - Use quiet environment
-   - Keep 10-30 second duration
-   - Combine all modalities for best accuracy
-
-2. **Development**
-   - Use synthetic data first
-   - Test each modality separately
-   - Check console for errors
-
-3. **Deployment**
-   - Use real training data
-   - Implement caching
-   - Monitor API performance
-   - Enable CORS properly
-
----
-
-## ⚖️ Legal
-
-- ✅ For educational use only
-- ❌ Not for clinical diagnosis
-- ❌ Not a replacement for medical advice
-- ⚠️ Always consult healthcare professionals
-
----
-
-## 📞 Support
-
-1. Check `SETUP_GUIDE.md` for detailed setup
-2. Review `BACKEND.md` for API details
-3. Check `FRONTEND.md` for component docs
-4. Read inline code comments
-5. Check browser console for errors
-
----
-
-**Version**: 1.0.0 | **Status**: ✅ Complete | **Updated**: June 2026
-
-Built with ❤️ for medical AI education.
+| File | Content |
+|------|---------|
+| [README.md](README.md) | Repository overview |
+| [SETUP_GUIDE.md](SETUP_GUIDE.md) | Detailed installation & deployment guide |
+| [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) | Model architectures & feature specs |
+| [FRONTEND.md](FRONTEND.md) | Frontend components, hooks & API client |
+| [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Architecture & technology summary |
+| [PROJECT_COMPLETION.md](PROJECT_COMPLETION.md) | Feature completion checklist |
+| [backend/README.md](backend/README.md) | Python/TensorFlow backend docs |
+| [native/README.md](native/README.md) | C11 & C++17 native engine docs |

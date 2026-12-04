@@ -1,188 +1,139 @@
-# AI Medical Diagnostics System - Frontend
+# AI Medical Diagnostics System — Frontend Documentation
 
-Complete Next.js frontend for respiratory disease diagnostics with audio, video, and sensor data capture.
+Next.js 16 + React 19 frontend (`RespiAI`) for respiratory condition diagnostics with audio, video, and sensor data capture.
+
+---
+
+## Tech Stack
+
+- **Framework**: Next.js `16.2.6` (App Router)
+- **UI**: React `19`, TypeScript `5.7.3`
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss`, `postcss.config.mjs`, `app/globals.css`), `tw-animate-css`
+- **Components & Charts**: Radix UI primitives (`components/ui/`), `lucide-react`, `recharts`, `sonner`
+- **AI SDK Route**: `ai` (`^6.0.193`) + `zod` (`^3.24.1`) in `app/api/diagnose/route.ts`
+
+---
 
 ## Features
 
-### 🎙️ Audio Recording
-- Real-time microphone capture
-- Duration tracking
-- Audio playback
-- Format: WAV
+### 1. Audio Recording (`AudioRecorder`)
+- Real-time microphone capture via `MediaRecorder` (`getUserMedia`)
+- Duration timer and playback preview
+- Clear / re-record support
 
-### 🎥 Video Recording
-- Live webcam capture
-- Frame-rate tracking
-- Video playback
-- Format: MP4
+### 2. Video Recording (`VideoRecorder`)
+- Live webcam preview and video recording
+- Duration tracking and playback
+- Clear / re-record support
 
-### 📊 Sensor Data Collection
-- Device accelerometer access
-- 3-axis motion capture (X, Y, Z)
-- Real-time data collection
-- Feature extraction
+### 3. Sensor Data Collection (`SensorRecorder`)
+- Browser `DeviceMotionEvent` accelerometer capture across 3 axes (`x`, `y`, `z`)
+- Sample count / duration feedback
 
-### 🤖 AI Diagnosis
-- Multimodal analysis (audio + video + sensor)
-- Individual modality scoring
-- Ensemble prediction with weighted voting
-- Confidence scoring
-- Severity classification
+### 4. Multimodal Diagnosis (`DiagnosticSystem` + `DiagnosisResult`)
+- Submits any combination of audio, video, and sensor data via `multipart/form-data`
+- Displays predicted condition, confidence score, per-modality scores, severity badge, and recommendations
+
+---
 
 ## Directory Structure
 
 ```
 app/
-├── page.tsx                    # Main diagnostic page
-├── layout.tsx                  # Root layout
-└── globals.css                 # Global styles
+├── page.tsx                        # Main RespiAI page (renders DiagnosticSystem)
+├── layout.tsx                      # Root layout & font/analytics setup
+├── globals.css                     # Tailwind CSS v4 global styles
+└── api/diagnose/route.ts           # Optional Next.js AI SDK diagnostic endpoint
 
 components/
-├── medical/                    # Medical-specific components
-│   ├── AudioRecorder.tsx       # Audio capture component
-│   ├── VideoRecorder.tsx       # Video capture component
-│   ├── SensorRecorder.tsx      # Sensor data collection
-│   ├── DiagnosisResult.tsx     # Results display
-│   ├── DiagnosticSystem.tsx    # Main diagnostic workflow
-│   └── index.ts                # Component exports
-│
-└── ui/                         # Pre-existing UI components
-    ├── button.tsx
-    ├── card.tsx
-    ├── tabs.tsx
-    └── ... (other UI elements)
+├── medical/                        # Primary RespiAI components
+│   ├── AudioRecorder.tsx           # Microphone capture component
+│   ├── VideoRecorder.tsx           # Webcam capture component
+│   ├── SensorRecorder.tsx          # Accelerometer capture component
+│   ├── DiagnosisResult.tsx         # Diagnosis results & confidence visualization
+│   ├── DiagnosticSystem.tsx        # Main tabbed workflow orchestrator
+│   └── index.ts                    # Barrel exports
+├── ui/                             # Radix / shadcn UI components
+├── audio-analyzer.tsx              # Supporting audio analysis UI
+├── video-analyzer.tsx              # Supporting video analysis UI
+├── sensor-input.tsx                # Supporting vital signs input UI
+├── patient-questionnaire.tsx       # Patient demographics & symptom intake
+├── results-dashboard.tsx           # AI assessment dashboard
+└── theme-provider.tsx              # Light/dark theme wrapper
 
 hooks/
-├── useAudioRecorder.ts         # Audio recording hook
-├── useVideoRecorder.ts         # Video recording hook
-└── useSensorRecorder.ts        # Sensor data hook
+├── useAudioRecorder.ts             # Audio recording state & MediaRecorder logic
+├── useVideoRecorder.ts             # Video recording state & stream preview
+├── useSensorRecorder.ts            # DeviceMotionEvent accelerometer hook
+├── use-mobile.ts                   # Viewport breakpoint helper
+└── use-toast.ts                    # Toast helper
 
 lib/
-├── config.ts                   # Configuration constants
-├── api-client.ts               # API client functions
+├── config.ts                       # API_BASE_URL, API_ENDPOINTS, RESPIRATORY_CONDITIONS, CONFIDENCE_LEVELS
+├── api-client.ts                   # submitDiagnosis, submitAudioDiagnosis, submitVideoDiagnosis, submitSensorDiagnosis
+├── diagnostic-context.tsx          # Context provider for DiagnosticSession workflow
+├── types.ts                        # TypeScript interfaces for sessions, symptoms, vitals, assessments
+└── utils.ts                        # Class-name merge helper (cn)
 ```
 
-## Installation
+---
+
+## Installation & Running
 
 ```bash
 # Install dependencies
-npm install
-# or
 pnpm install
+# or: npm install
 
-# Configure environment
-# Create .env.local and set:
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
+# Configure .env.local at project root
+# NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
+
+# Start development server (http://localhost:3000)
+pnpm dev
+
+# Lint and production build
+pnpm lint
+pnpm build
+pnpm start
 ```
 
-## Usage
+> Make sure a compatible backend is running on port `8000` (either `backend/main.py` or `native/build/avchon_server`).
 
-### Start Development Server
+---
 
-```bash
-npm run dev
-```
+## Configuration (`lib/config.ts`)
 
-Server runs on `http://localhost:3000`
-
-### Build for Production
-
-```bash
-npm run build
-npm start
-```
-
-## How It Works
-
-### 1. Data Input
-Users record or provide:
-- **Audio**: 10-30 seconds of respiratory sounds
-- **Video**: 10-30 seconds of chest movement
-- **Sensor**: Device accelerometer data
-
-### 2. Processing
-Frontend processes media:
-- **Audio**: Compressed to WAV format
-- **Video**: Captured as MP4
-- **Sensor**: Extracted as JSON with X, Y, Z axes
-
-### 3. API Submission
-Data is multipart form-encoded and sent to backend:
-```
-POST /api/diagnose
-- audio_file: File
-- video_file: File
-- sensor_data: JSON string
-```
-
-### 4. Results Display
-Backend returns diagnosis with:
-- Predicted condition
-- Overall confidence (0-1)
-- Individual modality scores
-- Severity level
-- Medical recommendations
-
-## Components Reference
-
-### AudioRecorder
-```tsx
-<AudioRecorder />
-```
-Captures respiratory audio with recording timer and playback.
-
-### VideoRecorder
-```tsx
-<VideoRecorder />
-```
-Captures video with live preview and recording controls.
-
-### SensorRecorder
-```tsx
-<SensorRecorder />
-```
-Collects accelerometer data from device sensors.
-
-### DiagnosisResult
-```tsx
-<DiagnosisResult result={diagnosisResponse} />
-```
-Displays diagnosis with confidence scores and severity indicators.
-
-### DiagnosticSystem
-```tsx
-<DiagnosticSystem />
-```
-Complete workflow: input → analysis → results.
-
-## Configuration
-
-### Environment Variables
+### Environment Variable
 
 ```bash
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
 ```
 
-### Respiratory Conditions
+Defaults to `'http://localhost:8000/api'` if unset.
 
-The system can diagnose:
-1. Healthy Lungs 🫁
-2. Asthma ⚠️
-3. Pneumonia 🚨
-4. Dry Cough 😤
-5. Wet Cough 😷
-6. Hantavirus 🦠
-7. Bacterial Respiratory Disease ⚠️
+### Respiratory Conditions (`RESPIRATORY_CONDITIONS`)
 
-### Confidence Levels
+| Key | Display Name | Severity | Icon |
+|-----|--------------|----------|------|
+| `healthy_lungs` | Healthy Lungs | `low` | 🫁 |
+| `asthma` | Asthma | `medium` | ⚠️ |
+| `pneumonia` | Pneumonia | `high` | 🚨 |
+| `cough_dry` | Dry Cough | `low` | 😤 |
+| `cough_wet` | Wet Cough | `medium` | 😷 |
+| `hantavirus` | Hantavirus | `critical` | 🦠 |
+| `bacterial_respiratory_disease` | Bacterial Infection | `high` | ⚠️ |
 
-- **Low**: 0% - 60%
-- **Medium**: 60% - 80%
-- **High**: 80% - 100%
+### Confidence Levels (`CONFIDENCE_LEVELS`)
 
-## Hooks
+- **Low**: `0` – `0.6` (`bg-yellow-500`)
+- **Medium**: `0.6` – `0.8` (`bg-orange-500`)
+- **High**: `0.8` – `1.0` (`bg-green-500`)
 
-### useAudioRecorder
+---
+
+## Hooks Reference
+
+### `useAudioRecorder`
 ```tsx
 const {
   isRecording,
@@ -192,11 +143,11 @@ const {
   error,
   startRecording,
   stopRecording,
-  clearRecording
+  clearRecording,
 } = useAudioRecorder();
 ```
 
-### useVideoRecorder
+### `useVideoRecorder`
 ```tsx
 const {
   isRecording,
@@ -207,11 +158,11 @@ const {
   error,
   startRecording,
   stopRecording,
-  clearRecording
+  clearRecording,
 } = useVideoRecorder();
 ```
 
-### useSensorRecorder
+### `useSensorRecorder`
 ```tsx
 const {
   isRecording,
@@ -220,39 +171,22 @@ const {
   error,
   startRecording,
   stopRecording,
-  clearRecording
+  clearRecording,
 } = useSensorRecorder();
 ```
 
-## API Integration
+---
 
-### Diagnosis Endpoints
+## API Integration (`lib/api-client.ts`)
 
-#### Multimodal Diagnosis
-```typescript
-await submitDiagnosis({
-  audioFile?: File,
-  videoFile?: File,
-  sensorData?: { x: number[], y: number[], z: number[] }
-});
-```
+`lib/api-client.ts` sends `FormData` requests to `API_ENDPOINTS`:
 
-#### Audio-Only
-```typescript
-await submitAudioDiagnosis(audioFile);
-```
+- `submitDiagnosis({ audioFile, videoFile, sensorData })` → `POST ${API_BASE_URL}/diagnose`
+- `submitAudioDiagnosis(audioFile)` → `POST ${API_BASE_URL}/diagnose/audio-only`
+- `submitVideoDiagnosis(videoFile)` → `POST ${API_BASE_URL}/diagnose/video-only`
+- `submitSensorDiagnosis(sensorData)` → `POST ${API_BASE_URL}/diagnose/sensor-only`
 
-#### Video-Only
-```typescript
-await submitVideoDiagnosis(videoFile);
-```
-
-#### Sensor-Only
-```typescript
-await submitSensorDiagnosis(sensorData);
-```
-
-## Response Format
+Expected response shape (`DiagnosisResponse`):
 
 ```json
 {
@@ -267,114 +201,31 @@ await submitSensorDiagnosis(sensorData);
 }
 ```
 
-## Browser Compatibility
+### Optional Next.js App Router AI Endpoint (`app/api/diagnose/route.ts`)
 
-### Required APIs
-- **getUserMedia**: Audio and video capture
-- **DeviceMotionEvent**: Accelerometer sensor access
-- **MediaRecorder**: Audio/video encoding
-- **Blob/FormData**: File upload
-
-### Tested On
-- Chrome 90+
-- Firefox 88+
-- Safari 14+
-- Edge 90+
-
-## Tips for Best Results
-
-1. **Audio Recording**
-   - Use quiet environment
-   - Hold microphone close to mouth/chest
-   - Record breathing and coughing patterns
-   - Minimum 10 seconds
-
-2. **Video Recording**
-   - Good lighting
-   - Steady camera
-   - Visible chest/breathing
-   - Minimum 10 seconds
-
-3. **Sensor Data**
-   - Place device on chest
-   - Record during regular breathing
-   - Minimize hand movement
-   - Device must support motion sensors
-
-4. **Multi-Modal Analysis**
-   - Combine all three modalities for best accuracy
-   - Multiple modalities increase confidence
-   - Single modality still works but less reliable
-
-## Troubleshooting
-
-### "Permission Denied" Errors
-- Check browser permissions for microphone/camera
-- Ensure HTTPS (for some browsers)
-- Allow device motion access when prompted
-
-### Audio/Video Not Recording
-- Verify browser supports MediaRecorder API
-- Check microphone/camera hardware
-- Try a different browser
-
-### Sensor Data Not Capturing
-- Device may not have accelerometer
-- Check if permissions are granted
-- Some browsers/devices don't support DeviceMotion
-
-### API Connection Errors
-- Verify backend is running on http://localhost:8000
-- Check NEXT_PUBLIC_API_BASE_URL environment variable
-- Ensure CORS is enabled on backend
-
-## Security & Privacy
-
-- No data is stored on client after submission
-- All uploads are temporary
-- Audio/video data is sent over network (use HTTPS in production)
-- Sensor data is JSON, not actual device raw data
-
-## Legal Notice
-
-⚠️ **For Educational Use Only**
-
-This tool provides AI-assisted health insights and is not intended to:
-- Replace professional medical advice
-- Provide medical diagnosis
-- Recommend treatment
-- Be used for clinical purposes
-
-Always consult a qualified healthcare professional for medical concerns.
-
-## Next Steps
-
-1. **Production Deployment**
-   - Switch backend to production URL
-   - Enable HTTPS
-   - Set up CORS properly
-   - Add authentication/authorization
-
-2. **Medical Features**
-   - Patient data storage
-   - Diagnostic history
-   - Export results
-   - Multi-language support
-
-3. **Enhancement**
-   - Real model training data
-   - Improved UI/UX
-   - Analytics dashboard
-   - Mobile app
-
-## Support
-
-For issues or questions:
-1. Check the troubleshooting section
-2. Review backend logs
-3. Check browser console for errors
-4. Verify all dependencies are installed
+In addition to the Python/native FastAPI backends, `app/api/diagnose/route.ts` implements `POST /api/diagnose` inside Next.js using the Vercel AI SDK (`generateText` with `Output.object({ schema: aiAssessmentSchema })` and `anthropic/claude-sonnet-4.6`) to generate structured clinical-style educational assessments from a `DiagnosticSession` JSON payload (`{ session }`).
 
 ---
 
-Built with Next.js, React, TypeScript, and Tailwind CSS.
+## Browser Compatibility
+
+Required Web APIs:
+- `navigator.mediaDevices.getUserMedia` (audio/video capture)
+- `MediaRecorder` (media encoding)
+- `DeviceMotionEvent` (mobile/device accelerometer access)
+- `FormData` & `Fetch` API
+
+---
+
+## Troubleshooting
+
+- **API Connection Errors**: Ensure `backend/main.py` or `native/build/avchon_server` is listening on `http://localhost:8000` and verify `NEXT_PUBLIC_API_BASE_URL` in `.env.local`.
+- **Permission Denied**: Allow microphone/camera permissions in the browser; use `localhost` or HTTPS.
+- **No Sensor Data**: Desktop devices generally lack accelerometers; test on a mobile browser or send synthetic sensor JSON directly to the API.
+- **Port 3000 In Use**: If running Docker Compose Grafana on port `3000`, start Next.js on another port (`pnpm dev -- -p 3001`).
+
+---
+
+## Legal Notice
+
+**For Educational Use Only.** Does not provide medical diagnosis or replace professional medical advice.

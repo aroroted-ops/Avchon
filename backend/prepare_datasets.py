@@ -14,11 +14,21 @@ COUGHVID v3 (EPFL, CC BY 4.0)
     Only the ~2.9k recordings labelled by expert physicians are used; the
     experts' `cough_type` votes give the dry / wet label.
 
+SPRSound (SJTU paediatric, CC BY 4.0)  - git clone of
+    github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound: ~6.5k recordings, per-patient
+    diagnoses and crackle / wheeze event annotations.
+KAUH lung sounds (Fraiwan et al. 2021, Mendeley 10.17632/jwyy9np4gv.3, CC BY 4.0) -
+    112 adult patients, 3 stethoscope filters per recording.
+PANNs Cnn14 16 kHz (Zenodo 10.5281/zenodo.3987831, CC BY 4.0) - pretrained
+    audio network used as a frozen feature extractor.
+
 Usage
 -----
-    python prepare_datasets.py --download          # fetch + build features
-    python prepare_datasets.py                     # build features from data/datasets
-Output: data/processed/lung_sound_features.npz, data/processed/cough_features.npz
+    python prepare_datasets.py --download          # ICBHI + COUGHVID, log-mel features
+    python prepare_datasets.py --download-extra    # + SPRSound, KAUH, PANNs weights (~5 GB)
+    python prepare_datasets.py --panns             # PANNs features for all four datasets (~1-2 h CPU)
+    python train_pretrained_models.py              # train + evaluate the PANNs-based models
+Output: data/processed/{lung_sound,cough}_features.npz and data/processed/panns/
 """
 
 import argparse
@@ -86,6 +96,63 @@ def download(dest: Path):
     if md5.hexdigest() != COUGHVID_MD5:
         raise RuntimeError("COUGHVID zip checksum does not match the official release")
     log.info("COUGHVID checksum OK")
+
+
+KAUH_FILES = {  # Mendeley public API file ids, sha256 from the dataset page
+    "audio.zip": ("99d7bd63-eb5d-4000-9c2a-a8dd31168cbc",
+                  "8093b608584c631b016086e1f2df38f89db5eae0234a42fe9ab5cdaac7121d7c"),
+}
+SPRSOUND_GIT = "https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound"
+PANNS_FILE = "Cnn14_16k_mAP=0.438.pth"
+PANNS_MD5 = "362fc5ff18f1d6ad2f6d464b45893f2c"          # Zenodo 10.5281/zenodo.3987831
+PANNS_URLS = [f"https://zenodo.org/records/3987831/files/{PANNS_FILE}?download=1",
+              # byte-identical mirror (same MD5), used if Zenodo rate-limits
+              f"https://huggingface.co/niobures/PANNs/resolve/main/models/pretrained/{PANNS_FILE}"]
+
+
+def download_panns():
+    from config import PANNS_DIR
+    w = PANNS_DIR / PANNS_FILE
+    if w.exists() and hashlib.md5(w.read_bytes()).hexdigest() == PANNS_MD5:
+        log.info("PANNs weights already present"); return
+    for url in PANNS_URLS:
+        try:
+            log.info("Downloading PANNs Cnn14 weights (358 MB) from %s", url.split("/")[2])
+            _fetch(url, w)
+            if hashlib.md5(w.read_bytes()).hexdigest() == PANNS_MD5:
+                log.info("PANNs checksum OK"); return
+            log.warning("PANNs checksum mismatch from %s", url)
+        except Exception as e:
+            log.warning("PANNs download from %s failed: %s", url, e)
+    w.unlink(missing_ok=True)
+    raise RuntimeError("Could not download verified PANNs weights")
+
+
+def _fetch(url, dest: Path):
+    import urllib.request
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(url) as r, open(dest, "wb") as fh:
+        while chunk := r.read(1 << 20):
+            fh.write(chunk)
+
+
+def download_extra(dest: Path):
+    import subprocess
+    spr = dest / "sprsound"
+    if not spr.exists():
+        log.info("Cloning SPRSound (~4.4 GB)")
+        subprocess.run(["git", "clone", "--depth", "1", SPRSOUND_GIT, str(spr)], check=True)
+    kauh = dest / "kauh"
+    for name, (fid, sha) in KAUH_FILES.items():
+        target = kauh / name
+        if not target.exists():
+            log.info("Downloading KAUH %s", name)
+            _fetch(f"https://data.mendeley.com/public-files/datasets/jwyy9np4gv/files/{fid}/file_downloaded", target)
+        if hashlib.sha256(target.read_bytes()).hexdigest() != sha:
+            raise RuntimeError("KAUH checksum mismatch")
+        with zipfile.ZipFile(target) as z:
+            z.extractall(kauh / "audio")
+    download_panns()
 
 
 # ── ICBHI ───────────────────────────────────────────────────────────────────
@@ -200,9 +267,24 @@ def main():
     ap.add_argument("--download", action="store_true", help="fetch datasets first")
     ap.add_argument("--data-dir", type=Path, default=DATASET_DIR)
     ap.add_argument("--only", choices=["icbhi", "coughvid"])
+    ap.add_argument("--download-extra", action="store_true", help="fetch SPRSound, KAUH and PANNs weights")
+    ap.add_argument("--panns", action="store_true", help="extract PANNs features for all datasets and exit")
+    ap.add_argument("--download-panns", action="store_true",
+                    help="only fetch the PANNs weights needed to run the pretrained models")
     a = ap.parse_args()
     if a.download:
         download(a.data_dir)
+    if a.download_panns:
+        download_panns()
+        if not (a.download or a.download_extra or a.panns):
+            return
+    if a.download_extra:
+        download_extra(a.data_dir)
+    if a.panns:
+        from config import PANNS_DIR
+        from data_pipeline.panns_features import extract_all
+        extract_all(a.data_dir, PROCESSED_DIR / "panns", PANNS_DIR)
+        return
     if a.only in (None, "icbhi"):
         build_icbhi(a.data_dir / "icbhi")
     if a.only in (None, "coughvid"):

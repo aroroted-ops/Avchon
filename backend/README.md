@@ -76,6 +76,20 @@ COUGHVID's webm/ogg files. Pre-trained weights are already in `ml_models/weights
 
 See `ml_models/weights/TRAINING_REPORT.md` for the data sources, label mapping and results.
 
+### 2a. Pretrained (PANNs) models - used by default when available
+
+```bash
+python prepare_datasets.py --download-panns      # 358 MB PANNs Cnn14 weights (needed to run them)
+# to retrain from scratch:
+python prepare_datasets.py --download --download-extra   # + SPRSound, KAUH (~5 GB)
+python prepare_datasets.py --panns               # PANNs features (~1.5 h on CPU)
+python train_pretrained_models.py                # CV, leave-one-dataset-out, final heads
+```
+
+The lung model also returns crackle/wheeze findings (experimental); the cough model
+segments the coughs first. Without PyTorch or the PANNs weights the backend uses the
+log-mel models automatically.
+
 ### 2b. Synthetic Training Data (video / sensor only)
 
 ```bash
@@ -149,7 +163,12 @@ POST /api/diagnose/sensor-only
 
 ## Model Architecture
 
-### Audio Models - trained on real data (ICBHI 2017, COUGHVID v3)
+### Audio Models - trained on real data
+- Default: frozen PANNs Cnn14 (AudioSet) embeddings + linear heads. Lung model trained on
+  ICBHI 2017 + SPRSound + KAUH, cough model on COUGHVID v3 (segmented coughs, soft expert labels),
+  plus a crackle/wheeze detector trained on SPRSound events
+- Cross-dataset tests show diagnosis does not yet transfer to new hospitals/devices - see the report
+- Fallback (no PyTorch / no PANNs weights): the log-mel models below (ICBHI 2017, COUGHVID v3)
 - Input: 10 s windows, 64-band log-mel spectrogram (22.05 kHz, up to 8 kHz), 64 x 431
 - Deployed: logistic regression on per-band mean/std (NumPy-only inference). It matched
   or beat the CNN in patient-grouped cross-validation (lung 0.67 vs 0.56 balanced accuracy,

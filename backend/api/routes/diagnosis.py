@@ -16,12 +16,18 @@ async def diagnose(
     video_file: Optional[UploadFile] = File(None),
     sensor_data: Optional[str] = Form(None),
     audio_type: str = Form("lung"),
+    age: Optional[float] = Form(None),
+    gender: Optional[str] = Form(None),
+    respiratory_condition: Optional[bool] = Form(None),
+    fever_muscle_pain: Optional[bool] = Form(None),
 ):
     """
     Main diagnosis endpoint - multimodal diagnostics
 
     audio_type: "lung" for stethoscope/breath recordings (feeds the diagnosis),
                 "cough" for cough recordings (returns dry/wet cough type as a finding).
+    age, gender, respiratory_condition, fever_muscle_pain: optional questionnaire
+                answers, used by the cough model when it was trained with them.
     """
     try:
         from ml_models.model_manager import model_manager
@@ -37,7 +43,9 @@ async def diagnose(
         sensor_pred = None
         
         if audio_file and audio_type == "cough":
-            cough_pred = await _process_audio(audio_file, model_manager.cough_model)
+            info = {"age": age, "gender": gender, "respiratory_condition": respiratory_condition,
+                    "fever_muscle_pain": fever_muscle_pain}
+            cough_pred = await _process_audio(audio_file, model_manager.cough_model, info)
         elif audio_file:
             audio_pred = await _process_audio(audio_file, model_manager.audio_model)
         if video_file:
@@ -58,8 +66,12 @@ async def diagnose(
             findings["cough_type"] = {
                 "type": cough_pred["condition"],
                 "confidence": float(cough_pred["confidence"]),
+                "wet_probability": cough_pred.get("wet_probability"),
+                "coughs_detected": cough_pred.get("coughs_detected"),
                 "mock": cough_pred.get("mock", False),
             }
+        if audio_pred and audio_pred.get("findings"):
+            findings.update(audio_pred["findings"])  # crackles / wheezes
 
         if audio_pred is None and video_pred is None and sensor_pred is None:
             # cough-only request: no condition prediction from a cough clip
@@ -91,7 +103,7 @@ async def diagnose(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-async def _process_audio(audio_file: UploadFile, model):
+async def _process_audio(audio_file: UploadFile, model, info=None):
     """Process audio with the given (already loaded) audio or cough model"""
     try:
         suffix = os.path.splitext(audio_file.filename or "")[1] or ".wav"
@@ -101,7 +113,7 @@ async def _process_audio(audio_file: UploadFile, model):
             tmp_path = tmp.name
         
         try:
-            return model.predict(tmp_path)
+            return model.predict(tmp_path, info)
         finally:
             os.unlink(tmp_path)
     except Exception as e:
@@ -121,7 +133,7 @@ async def _process_video(video_file: UploadFile):
         
         try:
             model = VideoModel()
-            return model.predict(tmp_path)
+            return model.predict(tmp_path, info)
         finally:
             os.unlink(tmp_path)
     except Exception as e:

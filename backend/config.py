@@ -19,6 +19,12 @@ for directory in [DATA_DIR, MODELS_DIR, DATASET_DIR, PROCESSED_DIR, RAW_DIR]:
 LUNG_SOUND_MODEL_PATH = MODELS_DIR / "lung_sound_model.npz"
 COUGH_MODEL_PATH = MODELS_DIR / "cough_model.npz"
 AUDIO_MODEL_PATH = LUNG_SOUND_MODEL_PATH  # kept for older imports
+# Preferred models: linear heads on pretrained PANNs embeddings (need PyTorch and
+# the PANNs Cnn14 weights in ml_models/weights/panns, see prepare_datasets.py --download-panns).
+# If either is missing the NumPy-only log-mel models above are used instead.
+LUNG_SOUND_PANNS_MODEL_PATH = MODELS_DIR / "lung_sound_model_panns.npz"
+COUGH_PANNS_MODEL_PATH = MODELS_DIR / "cough_model_panns.npz"
+PANNS_DIR = MODELS_DIR / "panns"
 VIDEO_MODEL_PATH = MODELS_DIR / "video_model.h5"
 SENSOR_MODEL_PATH = MODELS_DIR / "sensor_model.h5"
 

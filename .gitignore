@@ -17,3 +17,4 @@ node_modules
 backend/data/datasets/
 backend/data/processed/
 __pycache__/
+backend/ml_models/weights/panns/

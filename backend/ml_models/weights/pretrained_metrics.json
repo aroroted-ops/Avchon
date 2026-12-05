@@ -1,0 +1,861 @@
+{
+ "cough": {
+  "clips": 2349,
+  "dry_wet_tied": [
+   1798,
+   540,
+   11
+  ],
+  "cv": {
+   "full_hard_C0.003": {
+    "balanced_accuracy": 0.6078,
+    "balanced_accuracy_3_seeds": [
+     0.607,
+     0.6104,
+     0.606
+    ],
+    "auc": 0.6645,
+    "recall_dry_wet": [
+     0.792,
+     0.423
+    ]
+   },
+   "segmented_hard_C0.003": {
+    "balanced_accuracy": 0.6262,
+    "balanced_accuracy_3_seeds": [
+     0.6314,
+     0.6208,
+     0.6266
+    ],
+    "auc": 0.6753,
+    "recall_dry_wet": [
+     0.785,
+     0.468
+    ]
+   },
+   "segmented_soft_C0.003": {
+    "balanced_accuracy": 0.6291,
+    "balanced_accuracy_3_seeds": [
+     0.6352,
+     0.6222,
+     0.6299
+    ],
+    "auc": 0.6774,
+    "recall_dry_wet": [
+     0.778,
+     0.48
+    ]
+   },
+   "segmented_soft_C0.001": {
+    "balanced_accuracy": 0.6369,
+    "balanced_accuracy_3_seeds": [
+     0.6445,
+     0.634,
+     0.6321
+    ],
+    "auc": 0.6917,
+    "recall_dry_wet": [
+     0.771,
+     0.503
+    ]
+   },
+   "segmented_soft_C0.01": {
+    "balanced_accuracy": 0.6166,
+    "balanced_accuracy_3_seeds": [
+     0.6301,
+     0.6089,
+     0.6108
+    ],
+    "auc": 0.6565,
+    "recall_dry_wet": [
+     0.783,
+     0.451
+    ]
+   },
+   "segmented+stats_soft_C0.003": {
+    "balanced_accuracy": 0.6288,
+    "balanced_accuracy_3_seeds": [
+     0.6363,
+     0.6214,
+     0.6288
+    ],
+    "auc": 0.677,
+    "recall_dry_wet": [
+     0.777,
+     0.48
+    ]
+   },
+   "segmented+stats+metadata_soft_C0.003": {
+    "balanced_accuracy": 0.6344,
+    "balanced_accuracy_3_seeds": [
+     0.6458,
+     0.6255,
+     0.6319
+    ],
+    "auc": 0.6788,
+    "recall_dry_wet": [
+     0.782,
+     0.487
+    ]
+   }
+  },
+  "selected": "segmented_soft_C0.001"
+ },
+ "lung": {
+  "detector_auc_sprsound_patient_cv": {
+   "crackle": 0.7764,
+   "wheeze": 0.8616
+  },
+  "detector_external_kauh": {
+   "crackle_auc_kauh_recordings": 0.487,
+   "wheeze_auc_kauh_recordings": 0.6412
+  },
+  "data": {
+   "icbhi": {
+    "healthy_lungs": 26,
+    "chronic_respiratory_disease": 72,
+    "acute_respiratory_infection": 28
+   },
+   "sprsound": {
+    "healthy_lungs": 72,
+    "chronic_respiratory_disease": 75,
+    "acute_respiratory_infection": 563
+   },
+   "kauh": {
+    "healthy_lungs": 35,
+    "chronic_respiratory_disease": 16,
+    "acute_respiratory_infection": 5
+   }
+  },
+  "cv": {
+   "panns_C0.001": {
+    "pooled_patient": {
+     "n": 892,
+     "balanced_accuracy": 0.6047,
+     "macro_f1": 0.6347,
+     "recall": [
+      0.459,
+      0.448,
+      0.908
+     ],
+     "confusion": [
+      [
+       61,
+       5,
+       67
+      ],
+      [
+       17,
+       73,
+       73
+      ],
+      [
+       41,
+       14,
+       541
+      ]
+     ]
+    },
+    "pooled_recording": {
+     "n": 3454,
+     "balanced_accuracy": 0.6817,
+     "macro_f1": 0.6862,
+     "recall": [
+      0.453,
+      0.724,
+      0.867
+     ],
+     "confusion": [
+      [
+       175,
+       12,
+       199
+      ],
+      [
+       77,
+       812,
+       232
+      ],
+      [
+       204,
+       54,
+       1689
+      ]
+     ]
+    },
+    "icbhi_patient": {
+     "n": 126,
+     "balanced_accuracy": 0.6216,
+     "macro_f1": 0.6098,
+     "recall": [
+      0.692,
+      0.958,
+      0.214
+     ],
+     "confusion": [
+      [
+       18,
+       5,
+       3
+      ],
+      [
+       3,
+       69,
+       0
+      ],
+      [
+       10,
+       12,
+       6
+      ]
+     ]
+    },
+    "sprsound_patient": {
+     "n": 710,
+     "balanced_accuracy": 0.3538,
+     "macro_f1": 0.3373,
+     "recall": [
+      0.111,
+      0.0,
+      0.95
+     ],
+     "confusion": [
+      [
+       8,
+       0,
+       64
+      ],
+      [
+       2,
+       0,
+       73
+      ],
+      [
+       28,
+       0,
+       535
+      ]
+     ]
+    },
+    "kauh_patient": {
+     "n": 56,
+     "balanced_accuracy": 0.4167,
+     "macro_f1": 0.3957,
+     "recall": [
+      1.0,
+      0.25,
+      0.0
+     ],
+     "confusion": [
+      [
+       35,
+       0,
+       0
+      ],
+      [
+       12,
+       4,
+       0
+      ],
+      [
+       3,
+       2,
+       0
+      ]
+     ]
+    }
+   },
+   "panns_C0.003": {
+    "pooled_patient": {
+     "n": 892,
+     "balanced_accuracy": 0.6021,
+     "macro_f1": 0.6321,
+     "recall": [
+      0.444,
+      0.46,
+      0.903
+     ],
+     "confusion": [
+      [
+       59,
+       6,
+       68
+      ],
+      [
+       14,
+       75,
+       74
+      ],
+      [
+       43,
+       15,
+       538
+      ]
+     ]
+    },
+    "pooled_recording": {
+     "n": 3454,
+     "balanced_accuracy": 0.677,
+     "macro_f1": 0.6794,
+     "recall": [
+      0.451,
+      0.727,
+      0.853
+     ],
+     "confusion": [
+      [
+       174,
+       15,
+       197
+      ],
+      [
+       75,
+       815,
+       231
+      ],
+      [
+       222,
+       64,
+       1661
+      ]
+     ]
+    },
+    "icbhi_patient": {
+     "n": 126,
+     "balanced_accuracy": 0.5951,
+     "macro_f1": 0.5936,
+     "recall": [
+      0.577,
+      0.958,
+      0.25
+     ],
+     "confusion": [
+      [
+       15,
+       5,
+       6
+      ],
+      [
+       3,
+       69,
+       0
+      ],
+      [
+       9,
+       12,
+       7
+      ]
+     ]
+    },
+    "sprsound_patient": {
+     "n": 710,
+     "balanced_accuracy": 0.3561,
+     "macro_f1": 0.3409,
+     "recall": [
+      0.125,
+      0.0,
+      0.943
+     ],
+     "confusion": [
+      [
+       9,
+       1,
+       62
+      ],
+      [
+       1,
+       0,
+       74
+      ],
+      [
+       31,
+       1,
+       531
+      ]
+     ]
+    },
+    "kauh_patient": {
+     "n": 56,
+     "balanced_accuracy": 0.4583,
+     "macro_f1": 0.4478,
+     "recall": [
+      1.0,
+      0.375,
+      0.0
+     ],
+     "confusion": [
+      [
+       35,
+       0,
+       0
+      ],
+      [
+       10,
+       6,
+       0
+      ],
+      [
+       3,
+       2,
+       0
+      ]
+     ]
+    }
+   },
+   "panns_C0.01": {
+    "pooled_patient": {
+     "n": 892,
+     "balanced_accuracy": 0.5885,
+     "macro_f1": 0.6201,
+     "recall": [
+      0.376,
+      0.479,
+      0.911
+     ],
+     "confusion": [
+      [
+       50,
+       10,
+       73
+      ],
+      [
+       13,
+       78,
+       72
+      ],
+      [
+       40,
+       13,
+       543
+      ]
+     ]
+    },
+    "pooled_recording": {
+     "n": 3454,
+     "balanced_accuracy": 0.6574,
+     "macro_f1": 0.6593,
+     "recall": [
+      0.409,
+      0.73,
+      0.833
+     ],
+     "confusion": [
+      [
+       158,
+       24,
+       204
+      ],
+      [
+       73,
+       818,
+       230
+      ],
+      [
+       238,
+       87,
+       1622
+      ]
+     ]
+    },
+    "icbhi_patient": {
+     "n": 126,
+     "balanced_accuracy": 0.5758,
+     "macro_f1": 0.5815,
+     "recall": [
+      0.462,
+      0.944,
+      0.321
+     ],
+     "confusion": [
+      [
+       12,
+       6,
+       8
+      ],
+      [
+       2,
+       68,
+       2
+      ],
+      [
+       9,
+       10,
+       9
+      ]
+     ]
+    },
+    "sprsound_patient": {
+     "n": 710,
+     "balanced_accuracy": 0.3573,
+     "macro_f1": 0.351,
+     "recall": [
+      0.083,
+      0.04,
+      0.948
+     ],
+     "confusion": [
+      [
+       6,
+       1,
+       65
+      ],
+      [
+       2,
+       3,
+       70
+      ],
+      [
+       28,
+       1,
+       534
+      ]
+     ]
+    },
+    "kauh_patient": {
+     "n": 56,
+     "balanced_accuracy": 0.4506,
+     "macro_f1": 0.4367,
+     "recall": [
+      0.914,
+      0.438,
+      0.0
+     ],
+     "confusion": [
+      [
+       32,
+       3,
+       0
+      ],
+      [
+       9,
+       7,
+       0
+      ],
+      [
+       3,
+       2,
+       0
+      ]
+     ]
+    }
+   },
+   "panns+detector_C0.003": {
+    "pooled_patient": {
+     "n": 892,
+     "balanced_accuracy": 0.5997,
+     "macro_f1": 0.6309,
+     "recall": [
+      0.429,
+      0.466,
+      0.904
+     ],
+     "confusion": [
+      [
+       57,
+       6,
+       70
+      ],
+      [
+       13,
+       76,
+       74
+      ],
+      [
+       42,
+       15,
+       539
+      ]
+     ]
+    },
+    "pooled_recording": {
+     "n": 3454,
+     "balanced_accuracy": 0.6739,
+     "macro_f1": 0.6766,
+     "recall": [
+      0.443,
+      0.727,
+      0.852
+     ],
+     "confusion": [
+      [
+       171,
+       15,
+       200
+      ],
+      [
+       75,
+       815,
+       231
+      ],
+      [
+       224,
+       65,
+       1658
+      ]
+     ]
+    },
+    "icbhi_patient": {
+     "n": 126,
+     "balanced_accuracy": 0.5951,
+     "macro_f1": 0.5936,
+     "recall": [
+      0.577,
+      0.958,
+      0.25
+     ],
+     "confusion": [
+      [
+       15,
+       5,
+       6
+      ],
+      [
+       3,
+       69,
+       0
+      ],
+      [
+       9,
+       12,
+       7
+      ]
+     ]
+    },
+    "sprsound_patient": {
+     "n": 710,
+     "balanced_accuracy": 0.3474,
+     "macro_f1": 0.3301,
+     "recall": [
+      0.097,
+      0.0,
+      0.945
+     ],
+     "confusion": [
+      [
+       7,
+       1,
+       64
+      ],
+      [
+       1,
+       0,
+       74
+      ],
+      [
+       30,
+       1,
+       532
+      ]
+     ]
+    },
+    "kauh_patient": {
+     "n": 56,
+     "balanced_accuracy": 0.4792,
+     "macro_f1": 0.4712,
+     "recall": [
+      1.0,
+      0.438,
+      0.0
+     ],
+     "confusion": [
+      [
+       35,
+       0,
+       0
+      ],
+      [
+       9,
+       7,
+       0
+      ],
+      [
+       3,
+       2,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  "selected": "panns_C0.001",
+  "leave_one_dataset_out": {
+   "test_on_icbhi": {
+    "n": 126,
+    "balanced_accuracy": 0.4107,
+    "macro_f1": 0.3154,
+    "recall": [
+     0.692,
+     0.111,
+     0.429
+    ],
+    "confusion": [
+     [
+      18,
+      5,
+      3
+     ],
+     [
+      13,
+      8,
+      51
+     ],
+     [
+      14,
+      2,
+      12
+     ]
+    ]
+   },
+   "test_on_sprsound": {
+    "n": 710,
+    "balanced_accuracy": 0.371,
+    "macro_f1": 0.3571,
+    "recall": [
+     0.194,
+     0.24,
+     0.679
+    ],
+    "confusion": [
+     [
+      14,
+      12,
+      46
+     ],
+     [
+      15,
+      18,
+      42
+     ],
+     [
+      96,
+      85,
+      382
+     ]
+    ]
+   },
+   "test_on_kauh": {
+    "n": 56,
+    "balanced_accuracy": 0.3333,
+    "macro_f1": 0.1481,
+    "recall": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "confusion": [
+     [
+      0,
+      35,
+      0
+     ],
+     [
+      0,
+      16,
+      0
+     ],
+     [
+      0,
+      5,
+      0
+     ]
+    ]
+   }
+  },
+  "four_class_with_asthma": {
+   "n": 892,
+   "balanced_accuracy": 0.6556,
+   "macro_f1": 0.6398,
+   "recall": [
+    0.481,
+    0.852,
+    0.814,
+    0.476
+   ],
+   "confusion": [
+    [
+     64,
+     5,
+     51,
+     13
+    ],
+    [
+     5,
+     69,
+     4,
+     3
+    ],
+    [
+     42,
+     11,
+     485,
+     58
+    ],
+    [
+     8,
+     2,
+     33,
+     39
+    ]
+   ]
+  },
+  "generalisation_checks": {
+   "note": "patient-level balanced accuracy (3-class) / AUC (healthy vs disease); from scripts run on the same features",
+   "within_dataset_3class_balanced_accuracy": {
+    "icbhi": {
+     "panns": 0.628,
+     "logmel": 0.672
+    },
+    "sprsound": {
+     "panns": 0.475,
+     "logmel": 0.48
+    },
+    "kauh": {
+     "panns": 0.532,
+     "logmel": 0.377
+    }
+   },
+   "leave_one_dataset_out_3class_balanced_accuracy": {
+    "icbhi": {
+     "panns": 0.411,
+     "logmel": 0.301
+    },
+    "sprsound": {
+     "panns": 0.371,
+     "logmel": 0.331
+    },
+    "kauh": {
+     "panns": 0.333,
+     "logmel": 0.292
+    }
+   },
+   "within_dataset_healthy_vs_disease_auc": {
+    "icbhi": {
+     "panns": 0.913,
+     "logmel": 0.874
+    },
+    "sprsound": {
+     "panns": 0.653,
+     "logmel": 0.594
+    },
+    "kauh": {
+     "panns": 0.924,
+     "logmel": 0.663
+    }
+   },
+   "leave_one_dataset_out_healthy_vs_disease_auc": {
+    "icbhi": {
+     "panns": 0.762,
+     "logmel": 0.55
+    },
+    "sprsound": {
+     "panns": 0.525,
+     "logmel": 0.443
+    },
+    "kauh": {
+     "panns": 0.61,
+     "logmel": 0.512
+    }
+   }
+  }
+ }
+}

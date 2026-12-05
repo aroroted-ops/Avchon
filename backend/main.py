@@ -17,14 +17,30 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for Next.js frontend
+# Enable CORS for Next.js frontend (comma-separated list in CORS_ORIGINS)
+CORS_ORIGINS = [o.strip() for o in os.getenv(
+    "CORS_ORIGINS", "http://localhost:3000,http://localhost:3001").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Prometheus metrics at /metrics (optional dependency)
+try:
+    from prometheus_fastapi_instrumentator import Instrumentator
+    Instrumentator().instrument(app).expose(app, include_in_schema=False)
+except ImportError:
+    logger.info("prometheus-fastapi-instrumentator not installed; /metrics disabled")
+
+
+@app.on_event("startup")
+async def load_models():
+    """Load all models before serving, so /health only answers once they are ready."""
+    from ml_models.model_manager import model_manager
+    logger.info("Model status at startup: %s", model_manager.get_status())
 
 # Include diagnosis routes
 app.include_router(diagnosis.router)

@@ -1,38 +1,40 @@
+# ── shared by the root Dockerfile (fusion API) and Dockerfile.frontend ──
+.git/
+.gitignore
+node_modules/
+.next/
+out/
+.vercel/
+.env
+.env.*
+!.env.example
+
+# Python backend and native code have their own images / builds
+backend/
+native/
+
 # Python artefacts
 __pycache__/
 *.pyc
 *.pyo
-*.pyd
 *.egg-info/
-dist/
-build/
-.eggs/
-
-# Virtual environments
 .venv/
 venv/
-env/
-
-# IDE / editor
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Test / CI
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Generated output
-*.png
+# Data, generated output, editor files
+data/
+model.joblib
 *.wav
 waveforms.png
 chest_motion.png
+uvicorn_*.txt
+.vscode/
+.idea/
+*.swp
 
-# Docs (not needed in image)
-*.md
-
-# Git
-.git/
-.gitignore
+# Deployment definitions
+k8s/
+docker-compose*.yml

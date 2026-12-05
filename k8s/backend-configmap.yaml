@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: resp-diag-api-config
+data:
+  LOG_LEVEL: "info"
+  # one worker per pod: each holds the models in memory; scale with replicas
+  WORKERS: "1"
+  OMP_NUM_THREADS: "2"
+  # browser calls go through the ingress on the same origin; add your domain here
+  # if the frontend is ever served from a different origin
+  CORS_ORIGINS: "http://localhost:3000"

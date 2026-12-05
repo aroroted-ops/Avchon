@@ -3,7 +3,12 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: "respiratory-api"
+  # backend API (prometheus-fastapi-instrumentator at /metrics)
+  - job_name: "avchon-backend"
+    metrics_path: /metrics
     static_configs:
-      - targets: ["api:8000"]
-    metrics_path: /metrics   # add prometheus-fastapi-instrumentator to expose this
+      - targets: ["backend:8000"]
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]

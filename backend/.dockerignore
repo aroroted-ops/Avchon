@@ -1,0 +1,15 @@
+# Training data and features are large and not needed at runtime
+data/
+# PANNs weights are downloaded (checksum-verified) inside the build
+ml_models/weights/panns/
+
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.log
+.env
+.env.*

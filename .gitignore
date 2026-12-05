@@ -18,3 +18,5 @@ backend/data/datasets/
 backend/data/processed/
 __pycache__/
 backend/ml_models/weights/panns/
+# docker compose secrets (see .env.example)
+.env

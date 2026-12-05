@@ -150,12 +150,12 @@ You will need `~/.kaggle/kaggle.json` or `KAGGLE_USERNAME` / `KAGGLE_KEY` enviro
 
 ---
 
-### Option D: Docker Compose Stack (Root API + Nginx + Prometheus + Grafana)
+### Option D: Docker Compose Stack (Frontend + Backend + Nginx + Prometheus + Grafana)
 
 ```bash
-# Build and start all services in detached mode
-docker compose up --build -d
-# or: make compose-up
+cp .env.example .env            # set GRAFANA_ADMIN_PASSWORD
+docker compose up --build -d    # or: make compose-up
+docker compose --profile fusion up --build -d   # also start the root fusion API
 
 # View logs / stop stack
 docker compose logs -f
@@ -163,12 +163,13 @@ docker compose down
 ```
 
 Exposed ports in `docker-compose.yml`:
-- **FastAPI (`api`)**: `http://localhost:8000`
-- **Nginx reverse proxy (`nginx`)**: `http://localhost:80`
-- **Prometheus (`prometheus`)**: `http://localhost:9090`
-- **Grafana (`grafana`)**: `http://localhost:3000` (default password `respdiag`)
+- **Web app via nginx**: `http://localhost` (`/` -> frontend, `/backend/*` -> backend API)
+- **Backend API (`backend`)**: `http://localhost:8000` (`/docs`, `/health`, `/metrics`)
+- **Prometheus**: `http://localhost:9090`
+- **Grafana**: `http://localhost:3001` (user `admin`, password from `.env`)
+- **Fusion API (`fusion-api`, profile `fusion`)**: `http://localhost:8002`
 
-> **Port Note:** Grafana binds host port `3000`. If you are running the Next.js dev server (`localhost:3000`) at the same time, run Next.js on another port (e.g., `pnpm dev -- -p 3001`) or adjust the Grafana port mapping in `docker-compose.yml`.
+Kubernetes manifests are in `k8s/`. See [DEPLOYMENT.md](DEPLOYMENT.md) for images, Kubernetes and production notes.
 
 ---
 

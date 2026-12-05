@@ -1,0 +1,32 @@
+# Avchon on Kubernetes:  kubectl apply -k k8s/   (or: make k8s-apply)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: respiratory-diagnostics
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: avchon
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - backend-configmap.yaml
+  - backend-deployment.yaml
+  - backend-service.yaml
+  - backend-hpa.yaml
+  - backend-pdb.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - frontend-pdb.yaml
+  - ingress.yaml
+
+# Point these at your registry, e.g. newName: ghcr.io/<you>/avchon-backend
+# (make k8s-deploy REGISTRY=... IMAGE_TAG=... sets them for you)
+images:
+  - name: avchon-backend
+    newName: avchon-backend
+    newTag: latest
+  - name: avchon-frontend
+    newName: avchon-frontend
+    newTag: latest

@@ -1,53 +1,51 @@
-# ── Stage 1: dependency builder ───────────────────────────────────────────────
-FROM python:3.12-slim AS builder
+# syntax=docker/dockerfile:1
+# ─────────────────────────────────────────────────────────────────────────────
+# Root multimodal fusion API (api.py + fusion_engine.py, Random Forest).
+# The main Avchon API with the trained audio models is backend/Dockerfile;
+# the web UI is Dockerfile.frontend.
+#
+#   docker build -t avchon-fusion .
+# ─────────────────────────────────────────────────────────────────────────────
 
+ARG PYTHON_VERSION=3.12
+
+# ── Stage 1: dependencies, pinned from uv.lock ───────────────────────────────
+FROM python:${PYTHON_VERSION}-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
-
-# System packages needed only at build time (none required here, but kept as
-# a placeholder for C-extension wheels like scipy on non-amd64 targets)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN pip install uv
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt \
+    && python -m venv /opt/venv \
+    && /opt/venv/bin/pip install -r requirements.txt
 
 
-# ── Stage 2: lean runtime image ───────────────────────────────────────────────
-FROM python:3.12-slim AS runtime
+# ── Stage 2: runtime ─────────────────────────────────────────────────────────
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-LABEL org.opencontainers.image.title="Respiratory Diagnostics API" \
-      org.opencontainers.image.description="Multi-modal AI respiratory condition detector" \
-      org.opencontainers.image.version="1.0.0"
+LABEL org.opencontainers.image.title="Avchon fusion API" \
+      org.opencontainers.image.description="Multi-modal respiratory fusion engine (research use only)"
 
-# Non-root user for security
-RUN useradd --create-home --shell /bin/bash appuser
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
 
-WORKDIR /app
-
-# Copy installed packages from builder
-COPY --from=builder /install /usr/local
-
-# Copy application source
-COPY --chown=appuser:appuser *.py ./
-
-# Health-check (mirrors the K8s liveness probe)
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
-
-USER appuser
-
-EXPOSE 8000
-
-# Workers default to 1; override with WORKERS env var in K8s
-ENV PYTHONUNBUFFERED=1 \
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    MPLCONFIGDIR=/tmp/matplotlib \
     LOG_LEVEL=info \
     WORKERS=1
 
-CMD ["sh", "-c", \
-     "uvicorn api:app \
-        --host 0.0.0.0 \
-        --port 8000 \
-        --workers ${WORKERS} \
-        --log-level ${LOG_LEVEL}"]
+COPY --from=builder /opt/venv /opt/venv
+
+WORKDIR /app
+COPY --chown=appuser:appuser *.py ./
+# the engine writes model.joblib next to the code on first start
+RUN chown appuser:appuser /app
+
+USER appuser
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"
+
+CMD ["sh", "-c", "exec uvicorn api:app --host 0.0.0.0 --port 8000 --workers ${WORKERS} --log-level ${LOG_LEVEL}"]

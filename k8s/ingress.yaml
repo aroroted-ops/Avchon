@@ -1,0 +1,55 @@
+# Requires the ingress-nginx controller (https://kubernetes.github.io/ingress-nginx/).
+# Same routing as nginx.conf in docker compose:
+#   /            -> frontend
+#   /backend/... -> backend API with the /backend prefix stripped
+# Replace avchon.local with your domain; for HTTPS uncomment the tls blocks
+# (e.g. with cert-manager: annotation cert-manager.io/cluster-issuer: letsencrypt).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resp-diag-backend
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/proxy-body-size: 50m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  # tls:
+  #   - hosts: [avchon.local]
+  #     secretName: avchon-tls
+  rules:
+    - host: avchon.local
+      http:
+        paths:
+          - path: /backend(/|$)(api/.*|health|docs|openapi\.json|models/status)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: resp-diag-svc
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resp-diag-frontend
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 50m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  # tls:
+  #   - hosts: [avchon.local]
+  #     secretName: avchon-tls
+  rules:
+    - host: avchon.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: resp-diag-frontend-svc
+                port:
+                  name: http

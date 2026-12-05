@@ -35,7 +35,7 @@ The repository includes a **Next.js 16 frontend** (`RespiAI`), a **Python/Tensor
 │        Root Python Engine (api.py / main.py / fusion_engine.py)    │
 │  31 Engineered Features (13 Audio + 9 Touch + 9 Video)             │
 │  StandardScaler + Calibrated 300-Tree RandomForestClassifier       │
-│  Docker Compose: FastAPI + Nginx + Prometheus + Grafana            │
+│  Docker Compose / Kubernetes: frontend + backend + monitoring      │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -111,14 +111,14 @@ uv run python main.py demo
 uv run python main.py accuracy
 ```
 
-#### Option D — Docker Compose (Root API + Nginx + Prometheus + Grafana)
+#### Option D — Docker Compose (Frontend + Backend + Nginx + Prometheus + Grafana)
 
 ```bash
 docker compose up --build -d
 # or: make compose-up
 ```
 
-> Note: Grafana in `docker-compose.yml` uses port `3000`. If running the Next.js dev server simultaneously, pass `-p 3001` to Next.js.
+> Open http://localhost (nginx). Grafana is on port `3001`, the backend API on `8000`. Copy `.env.example` to `.env` first. Kubernetes: `make k8s-deploy` with the manifests in `k8s/`; see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
@@ -169,8 +169,12 @@ Avchon/
 ├── download_dataset.py           # Kaggle Respiratory Sound Database downloader
 ├── pyproject.toml & uv.lock      # Python dependency specification
 ├── Makefile                      # Local, Docker, Kubernetes, and smoke-test targets
-├── Dockerfile                    # Multi-stage Python 3.12-slim container
-├── docker-compose.yml            # api + nginx + prometheus + grafana
+├── Dockerfile                    # Root fusion-engine API image
+├── Dockerfile.frontend           # Next.js frontend image (standalone)
+├── backend/Dockerfile            # Backend API image (trained audio models)
+├── docker-compose.yml            # frontend + backend + nginx + prometheus + grafana (+ fusion profile)
+├── k8s/                          # Kubernetes manifests (kustomize)
+├── DEPLOYMENT.md                 # Docker & Kubernetes guide
 ├── nginx.conf                    # Reverse proxy configuration
 └── prometheus.yml                # Metrics scrape configuration
 ```

@@ -1,0 +1,13 @@
+# Files used inside Linux containers / by make keep Unix line endings,
+# even when checked out on Windows.
+Dockerfile*          text eol=lf
+*.dockerignore       text eol=lf
+.dockerignore        text eol=lf
+Makefile             text eol=lf
+*.sh                 text eol=lf
+nginx.conf           text eol=lf
+prometheus.yml       text eol=lf
+docker-compose*.yml  text eol=lf
+k8s/**               text eol=lf
+monitoring/**        text eol=lf
+.env*                text eol=lf

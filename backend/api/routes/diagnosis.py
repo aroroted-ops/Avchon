@@ -4,6 +4,8 @@ import logging
 import tempfile
 import os
 
+from config import RESPIRATORY_CONDITIONS
+
 router = APIRouter(prefix="/api", tags=["diagnosis"])
 logger = logging.getLogger(__name__)
 
@@ -12,38 +14,69 @@ logger = logging.getLogger(__name__)
 async def diagnose(
     audio_file: Optional[UploadFile] = File(None),
     video_file: Optional[UploadFile] = File(None),
-    sensor_data: Optional[str] = Form(None)
+    sensor_data: Optional[str] = Form(None),
+    audio_type: str = Form("lung"),
 ):
-    """Main diagnosis endpoint - multimodal diagnostics"""
+    """
+    Main diagnosis endpoint - multimodal diagnostics
+
+    audio_type: "lung" for stethoscope/breath recordings (feeds the diagnosis),
+                "cough" for cough recordings (returns dry/wet cough type as a finding).
+    """
     try:
-        from ml_models.model_manager import ModelManager
+        from ml_models.model_manager import model_manager
         
         if not audio_file and not video_file and not sensor_data:
             raise HTTPException(status_code=400, detail="At least one input required")
-        
-        model_manager = ModelManager()
+        if audio_type not in ("lung", "cough"):
+            raise HTTPException(status_code=400, detail="audio_type must be 'lung' or 'cough'")
         
         audio_pred = None
+        cough_pred = None
         video_pred = None
         sensor_pred = None
         
-        if audio_file:
-            audio_pred = await _process_audio(audio_file)
+        if audio_file and audio_type == "cough":
+            cough_pred = await _process_audio(audio_file, model_manager.cough_model)
+        elif audio_file:
+            audio_pred = await _process_audio(audio_file, model_manager.audio_model)
         if video_file:
             video_pred = await _process_video(video_file)
         if sensor_data:
             sensor_pred = await _process_sensor(sensor_data)
         
-        final = model_manager.ensemble_predict(
-            audio=audio_pred,
-            video=video_pred,
-            sensor=sensor_pred
-        )
+        final = {}
+        if audio_pred or video_pred or sensor_pred:
+            final = model_manager.ensemble_predict(
+                audio=audio_pred,
+                video=video_pred,
+                sensor=sensor_pred,
+            )
         
+        findings = {}
+        if cough_pred:
+            findings["cough_type"] = {
+                "type": cough_pred["condition"],
+                "confidence": float(cough_pred["confidence"]),
+                "mock": cough_pred.get("mock", False),
+            }
+
+        if audio_pred is None and video_pred is None and sensor_pred is None:
+            # cough-only request: no condition prediction from a cough clip
+            return {"success": True, "prediction": None, "confidence": None,
+                    "findings": findings, "scores": {}}
+
         return {
             "success": True,
             "prediction": final["condition"],
             "confidence": float(final["confidence"]),
+            "class_scores": dict(zip(
+                [RESPIRATORY_CONDITIONS[i] for i in range(len(RESPIRATORY_CONDITIONS))],
+                final.get("scores", []))),
+            "modalities_used": final.get("modalities_used", []),
+            "modalities_skipped": final.get("modalities_skipped", []),
+            "mock": final.get("mock", False),
+            "findings": findings,
             "scores": {
                 "audio": audio_pred["confidence"] if audio_pred else None,
                 "video": video_pred["confidence"] if video_pred else None,
@@ -51,23 +84,23 @@ async def diagnose(
             }
         }
     
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Diagnosis error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
-async def _process_audio(audio_file: UploadFile):
-    """Process audio"""
+async def _process_audio(audio_file: UploadFile, model):
+    """Process audio with the given (already loaded) audio or cough model"""
     try:
-        from ml_models.audio_model import AudioModel
-        
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
+        suffix = os.path.splitext(audio_file.filename or "")[1] or ".wav"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             contents = await audio_file.read()
             tmp.write(contents)
             tmp_path = tmp.name
         
         try:
-            model = AudioModel()
             return model.predict(tmp_path)
         finally:
             os.unlink(tmp_path)

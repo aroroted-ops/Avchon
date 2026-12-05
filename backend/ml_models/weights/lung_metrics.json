@@ -1,0 +1,79 @@
+{
+  "task": "lung",
+  "classes": [
+    "healthy_lungs",
+    "chronic_respiratory_disease",
+    "acute_respiratory_infection"
+  ],
+  "arch": "linear",
+  "folds": 5,
+  "grouping": "patient",
+  "linear": {
+    "recording": {
+      "n": 920,
+      "balanced_accuracy": 0.6747,
+      "macro_f1": 0.5993,
+      "recall": {
+        "healthy_lungs": 0.6286,
+        "chronic_respiratory_disease": 0.8889,
+        "acute_respiratory_infection": 0.5067
+      },
+      "confusion_matrix": [
+        [
+          22,
+          1,
+          12
+        ],
+        [
+          15,
+          720,
+          75
+        ],
+        [
+          18,
+          19,
+          38
+        ]
+      ]
+    },
+    "patient": {
+      "n": 126,
+      "balanced_accuracy": 0.6723,
+      "macro_f1": 0.6615,
+      "recall": {
+        "healthy_lungs": 0.6538,
+        "chronic_respiratory_disease": 0.7917,
+        "acute_respiratory_infection": 0.5714
+      },
+      "confusion_matrix": [
+        [
+          17,
+          1,
+          8
+        ],
+        [
+          2,
+          57,
+          13
+        ],
+        [
+          8,
+          4,
+          16
+        ]
+      ]
+    }
+  },
+  "linear_balanced_accuracy_3_seeds": {
+    "recording": [
+      0.6747,
+      0.6656,
+      0.6838
+    ],
+    "patient": [
+      0.6723,
+      0.6981,
+      0.665
+    ]
+  }
+}

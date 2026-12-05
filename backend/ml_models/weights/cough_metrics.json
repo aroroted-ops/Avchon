@@ -1,0 +1,38 @@
+{
+  "task": "cough",
+  "classes": [
+    "cough_dry",
+    "cough_wet"
+  ],
+  "arch": "linear",
+  "folds": 5,
+  "grouping": "recording",
+  "linear": {
+    "recording": {
+      "n": 2338,
+      "balanced_accuracy": 0.6027,
+      "macro_f1": 0.5589,
+      "recall": {
+        "cough_dry": 0.6129,
+        "cough_wet": 0.5926
+      },
+      "confusion_matrix": [
+        [
+          1102,
+          696
+        ],
+        [
+          220,
+          320
+        ]
+      ]
+    }
+  },
+  "linear_balanced_accuracy_3_seeds": {
+    "recording": [
+      0.6027,
+      0.5965,
+      0.5884
+    ]
+  }
+}

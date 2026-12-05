@@ -11,14 +11,16 @@ This system combines three AI models to diagnose respiratory conditions:
 
 ## Supported Conditions
 
-The system can detect:
-1. Healthy lungs
-2. Asthma
-3. Pneumonia
-4. Cough (dry)
-5. Cough (wet)
-6. Hantavirus
-7. Bacterial respiratory disease
+The classes follow what public data can actually support (see "Real-data audio models" below):
+
+| Class | Built from (ICBHI 2017 diagnoses) |
+|---|---|
+| `healthy_lungs` | Healthy |
+| `chronic_respiratory_disease` | COPD, bronchiectasis, asthma |
+| `acute_respiratory_infection` | Pneumonia, URTI, LRTI, bronchiolitis |
+
+A separate cough model reports cough type (`cough_dry` / `cough_wet`) as a finding.
+Hantavirus and "bacterial respiratory disease" were removed: no public recordings exist for them.
 
 ## Project Structure
 
@@ -60,7 +62,21 @@ cd backend
 pip install -r requirements.txt
 ```
 
-### 2. Generate Synthetic Training Data
+### 2. Real-data audio models (recommended)
+
+```bash
+python prepare_datasets.py --download   # ~3.5 GB: ICBHI 2017 + COUGHVID v3, then builds features
+python train_audio_model.py --task lung  # healthy / chronic / acute  (patient-grouped 5-fold CV + final model)
+python train_audio_model.py --task cough # dry / wet cough           (5-fold CV + final model)
+```
+
+Weights are written to `ml_models/weights/{lung_sound,cough}_model.npz` together with
+`{lung,cough}_metrics.json` (cross-validation results). ffmpeg must be on PATH to decode
+COUGHVID's webm/ogg files. Pre-trained weights are already in `ml_models/weights/`.
+
+See `ml_models/weights/TRAINING_REPORT.md` for the data sources, label mapping and results.
+
+### 2b. Synthetic Training Data (video / sensor only)
 
 ```bash
 python setup_data.py
@@ -98,7 +114,8 @@ GET /health
 POST /api/diagnose
 Content-Type: multipart/form-data
 
-- audio_file: WAV audio file (optional)
+- audio_file: audio file (optional; wav/webm/ogg/m4a)
+- audio_type: "lung" (default, stethoscope/breath -> diagnosis) or "cough" (-> dry/wet finding)
 - video_file: MP4 video file (optional)
 - sensor_data: JSON string with x, y, z arrays (optional)
 ```
@@ -115,8 +132,13 @@ POST /api/diagnose/sensor-only
 ```json
 {
   "success": true,
-  "prediction": "asthma",
+  "prediction": "chronic_respiratory_disease",
   "confidence": 0.87,
+  "class_scores": {"healthy_lungs": 0.05, "chronic_respiratory_disease": 0.87, "acute_respiratory_infection": 0.08},
+  "modalities_used": ["audio"],
+  "modalities_skipped": ["video"],
+  "mock": false,
+  "findings": {},
   "scores": {
     "audio": 0.85,
     "video": 0.89,
@@ -127,23 +149,29 @@ POST /api/diagnose/sensor-only
 
 ## Model Architecture
 
-### Audio Model (CNN)
-- Input: Mel spectrograms (128 bands × time)
-- Architecture: 3x Conv2D + pooling + dense layers
-- Output: 7-class classification
+### Audio Models - trained on real data (ICBHI 2017, COUGHVID v3)
+- Input: 10 s windows, 64-band log-mel spectrogram (22.05 kHz, up to 8 kHz), 64 x 431
+- Deployed: logistic regression on per-band mean/std (NumPy-only inference). It matched
+  or beat the CNN in patient-grouped cross-validation (lung 0.67 vs 0.56 balanced accuracy,
+  cough 0.60 vs 0.59)
+- Optional CNN (`--arch cnn`): strided Conv2D stem + 4 conv blocks + global average pooling
+- Lung-sound model: healthy / chronic / acute, window scores averaged over the recording
+- Cough model: dry / wet
+- Full results and limitations: `ml_models/weights/TRAINING_REPORT.md`
 
 ### Video Model (3D CNN)
 - Input: Video frames (224×224)
 - Architecture: 3D convolutions for temporal features
-- Output: 7-class classification
+- Output: classification over the shared diagnosis classes (still synthetic data)
 
 ### Sensor Model (Dense)
 - Input: 17 statistical features from accelerometer data
 - Architecture: Dense layers with dropout
-- Output: 7-class classification
+- Output: classification over the shared diagnosis classes (still synthetic data)
 
 ### Ensemble
 - Weighted voting: 40% audio, 35% video, 25% sensor
+- Modalities without trained weights (mock output) are left out of the vote and listed in `modalities_skipped`
 - Confidence threshold: 0.6
 
 ## Training Data Format
@@ -155,7 +183,7 @@ data/raw/audio/
 │   ├── sample_0001.wav
 │   ├── sample_0002.wav
 │   └── ...
-├── asthma/
+├── chronic_respiratory_disease/
 │   └── ...
 └── ...
 ```
@@ -179,7 +207,7 @@ JSON format:
 ```json
 [
   {
-    "condition": "asthma",
+    "condition": "chronic_respiratory_disease",
     "x": [values...],
     "y": [values...],
     "z": [values...]

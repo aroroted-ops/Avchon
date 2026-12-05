@@ -13,3 +13,7 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+# Avchon training data (re-create with backend/prepare_datasets.py --download)
+backend/data/datasets/
+backend/data/processed/
+__pycache__/

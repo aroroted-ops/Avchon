@@ -1,105 +1,123 @@
-import numpy as np
-import librosa
 import logging
-from config import SAMPLE_RATE, AUDIO_DURATION, N_MELS, N_FFTX, RESPIRATORY_CONDITIONS
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from config import (
+    LUNG_SOUND_MODEL_PATH, COUGH_MODEL_PATH, LUNG_SOUND_CLASSES, COUGH_CLASSES,
+)
 
 logger = logging.getLogger(__name__)
 
+# Long recordings are scored on at most this many 10 s windows (≈ 50 s of audio)
+MAX_INFERENCE_WINDOWS = 9
+
+
+@lru_cache(maxsize=4)
+def _load(path_str):
+    """Load a trained model (linear or CNN) once per process (requests reuse it)."""
+    with np.load(path_str, allow_pickle=False) as d:
+        is_linear = "coef" in d.files
+    if is_linear:
+        from ml_models.linear_audio import LinearAudioClassifier
+
+        model = LinearAudioClassifier.load(path_str)
+        meta = model.metadata
+    else:
+        from ml_models.audio_networks import load_model_npz
+
+        model, meta = load_model_npz(path_str)
+    logger.info("Loaded %s model from %s", meta.get("task"), path_str)
+    return model, meta
+
 
 class AudioModel:
-    """Audio respiratory sound classifier"""
-    
+    """
+    Lung-sound classifier (stethoscope / chest recordings).
+
+    Trained on ICBHI 2017 (see weights/TRAINING_REPORT.md); predicts
+    healthy_lungs / chronic_respiratory_disease / acute_respiratory_infection.
+    The weights file may hold a linear model (default, best in patient-level
+    cross-validation) or a CNN; both are loaded transparently. The recording is
+    cut into 10 s windows and the window probabilities are averaged, so any
+    recording length works.
+    """
+
+    default_path = LUNG_SOUND_MODEL_PATH
+    classes = LUNG_SOUND_CLASSES
+    modality = "audio"
+
     def __init__(self, model_path=None):
         self.model = None
-        self.sample_rate = SAMPLE_RATE
-        self.duration = AUDIO_DURATION
-        self.n_mels = N_MELS
-        self.n_fft = N_FFTX
-        
-        if model_path:
-            self.load(model_path)
-    
+        self.metadata = {}
+        path = Path(model_path) if model_path else self.default_path
+        if path.exists():
+            self.load(path)
+        else:
+            logger.warning("No trained weights at %s - predictions will be mocked. "
+                           "Run prepare_datasets.py and train_audio_model.py.", path)
+
     def load(self, model_path):
-        """Load trained model"""
         try:
-            import tensorflow as tf
-            self.model = tf.keras.models.load_model(model_path)
-            logger.info(f"Audio model loaded from {model_path}")
+            self.model, self.metadata = _load(str(model_path))
         except Exception as e:
             logger.error(f"Error loading audio model: {str(e)}")
-    
+            self.model = None
+
     def preprocess_audio(self, audio_path):
-        """
-        Load and preprocess audio file
-        
-        Args:
-            audio_path: Path to WAV file
-        
-        Returns:
-            Mel spectrogram
-        """
-        try:
-            y, sr = librosa.load(audio_path, sr=self.sample_rate, duration=self.duration)
-            
-            if len(y) < self.sample_rate * self.duration:
-                y = np.pad(y, (0, self.sample_rate * self.duration - len(y)))
-            
-            mel_spec = librosa.feature.melspectrogram(
-                y=y, sr=sr, n_mels=self.n_mels, n_fft=self.n_fft
-            )
-            mel_spec_db = librosa.power_to_db(mel_spec, ref=np.max)
-            
-            return mel_spec_db
-        
-        except Exception as e:
-            logger.error(f"Error preprocessing audio: {str(e)}")
-            return None
-    
+        from ml_models.audio_features import features_from_file
+
+        return features_from_file(audio_path, max_windows=MAX_INFERENCE_WINDOWS)
+
     def predict(self, audio_path):
-        """
-        Predict respiratory condition from audio
-        
-        Args:
-            audio_path: Path to WAV file
-        
-        Returns:
-            Dict with condition, confidence, and class scores
-        """
         if self.model is None:
             return self._mock_prediction()
-        
         try:
-            mel_spec = self.preprocess_audio(audio_path)
-            if mel_spec is None:
-                return self._mock_prediction()
-            
-            mel_spec = np.expand_dims(mel_spec, axis=(0, -1))
-            
-            predictions = self.model.predict(mel_spec, verbose=0)
-            scores = predictions[0]
-            
-            predicted_class = np.argmax(scores)
-            confidence = float(scores[predicted_class])
-            
+            feats = self.preprocess_audio(audio_path).astype(np.float32)
+            window_scores = self.model.predict(feats, verbose=0)
+            scores = window_scores.mean(axis=0)
+            idx = int(np.argmax(scores))
             return {
-                "condition": RESPIRATORY_CONDITIONS[predicted_class],
-                "confidence": confidence,
+                "condition": self.classes[idx],
+                "confidence": float(scores[idx]),
                 "scores": scores.tolist(),
-                "modality": "audio"
+                "labels": [self.classes[i] for i in range(len(self.classes))],
+                "windows": int(len(feats)),
+                "modality": self.modality,
+                "mock": False,
             }
-        
         except Exception as e:
             logger.error(f"Audio prediction error: {str(e)}")
             return self._mock_prediction()
-    
+
     def _mock_prediction(self):
-        """Return mock prediction for testing"""
-        scores = np.random.dirichlet(np.ones(len(RESPIRATORY_CONDITIONS)))
-        predicted_class = np.argmax(scores)
+        """Random scores, clearly flagged, used only when no trained model is present."""
+        scores = np.random.dirichlet(np.ones(len(self.classes)))
+        idx = int(np.argmax(scores))
         return {
-            "condition": RESPIRATORY_CONDITIONS[predicted_class],
-            "confidence": float(scores[predicted_class]),
+            "condition": self.classes[idx],
+            "confidence": float(scores[idx]),
             "scores": scores.tolist(),
-            "modality": "audio",
-            "mock": True
+            "labels": [self.classes[i] for i in range(len(self.classes))],
+            "modality": self.modality,
+            "mock": True,
         }
+
+
+class CoughModel(AudioModel):
+    """
+    Cough-type classifier (dry vs wet), trained on the expert-labelled part of
+    COUGHVID v3. It describes the cough; it is not a diagnosis, so its output
+    is reported as a finding and not fused into the condition ensemble.
+    """
+
+    default_path = COUGH_MODEL_PATH
+    classes = COUGH_CLASSES
+    modality = "cough"
+
+    def preprocess_audio(self, audio_path):
+        from ml_models.audio_features import features_from_file
+
+        # cough clips are short; score the first 10 s like in training
+        return features_from_file(audio_path, max_windows=1)

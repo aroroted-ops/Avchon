@@ -68,6 +68,7 @@ async def models_status():
         status = model_manager.get_status()
         return {
             "audio_model_loaded": status.get("audio_model_loaded", False),
+            "cough_model_loaded": status.get("cough_model_loaded", False),
             "video_model_loaded": status.get("video_model_loaded", False),
             "sensor_model_loaded": status.get("sensor_model_loaded", False),
             "ensemble_ready": status.get("ensemble_ready", False)

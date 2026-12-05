@@ -14,7 +14,11 @@ for directory in [DATA_DIR, MODELS_DIR, DATASET_DIR, PROCESSED_DIR, RAW_DIR]:
     directory.mkdir(parents=True, exist_ok=True)
 
 # Model paths
-AUDIO_MODEL_PATH = MODELS_DIR / "audio_model.h5"
+# Trained audio models are stored as portable weight files (.npz) plus the
+# architecture in ml_models/audio_networks.py, so they load on any TF 2.x.
+LUNG_SOUND_MODEL_PATH = MODELS_DIR / "lung_sound_model.npz"
+COUGH_MODEL_PATH = MODELS_DIR / "cough_model.npz"
+AUDIO_MODEL_PATH = LUNG_SOUND_MODEL_PATH  # kept for older imports
 VIDEO_MODEL_PATH = MODELS_DIR / "video_model.h5"
 SENSOR_MODEL_PATH = MODELS_DIR / "sensor_model.h5"
 
@@ -35,15 +39,24 @@ SENSOR_SAMPLE_RATE = 100
 SENSOR_CHANNELS = 3  # x, y, z axes
 
 # Classes
-RESPIRATORY_CONDITIONS = {
+# Remapped to what public data actually supports (ICBHI 2017 + COUGHVID v3).
+#   chronic_respiratory_disease  = COPD, bronchiectasis, asthma
+#   acute_respiratory_infection  = pneumonia, URTI, LRTI, bronchiolitis
+# Hantavirus and "bacterial respiratory disease" were dropped: no public
+# recordings exist for them. Cough type (dry/wet) is a separate finding from
+# its own model, not a diagnosis, so it is not part of the fused classes.
+LUNG_SOUND_CLASSES = {
     0: "healthy_lungs",
-    1: "asthma",
-    2: "pneumonia",
-    3: "cough_dry",
-    4: "cough_wet",
-    5: "hantavirus",
-    6: "bacterial_respiratory_disease"
+    1: "chronic_respiratory_disease",
+    2: "acute_respiratory_infection",
 }
+COUGH_CLASSES = {
+    0: "cough_dry",
+    1: "cough_wet",
+}
+
+# Diagnosis label space shared by the audio, video and sensor models + ensemble
+RESPIRATORY_CONDITIONS = LUNG_SOUND_CLASSES
 
 NUM_CLASSES = len(RESPIRATORY_CONDITIONS)
 

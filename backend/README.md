@@ -1,147 +1,101 @@
-# AI Medical Diagnostics System
+# Avchon Backend (FastAPI)
 
-An intelligent multimodal respiratory disease detection system using audio, video, and sensor data.
+The backend API of Avchon:
 
-## Overview
+- **Audio:** models trained on real public lung-sound and cough data.
+- **Video and sensor:** model wrappers without training data yet.
+- **Ensemble:** combines the modalities that have trained weights.
 
-This system combines three AI models to diagnose respiratory conditions:
-- **Audio Model**: Analyzes respiratory sounds (coughs, breathing patterns)
-- **Video Model**: Analyzes visual respiratory indicators (chest movement, breathing rate, distress)
-- **Sensor Model**: Analyzes vibration/acceleration data from sensors or stethoscope devices
+> Research software, not a medical device. Read [ml_models/weights/TRAINING_REPORT.md](ml_models/weights/TRAINING_REPORT.md) before relying on any output.
 
-## Supported Conditions
+## What it predicts
 
-The classes follow what public data can actually support (see "Real-data audio models" below):
+| Output | Values | Model |
+|---|---|---|
+| `prediction` | `healthy_lungs`, `chronic_respiratory_disease` (COPD, bronchiectasis, asthma), `acute_respiratory_infection` (pneumonia, URTI, LRTI, bronchiolitis, bronchitis) | Lung-sound model (ICBHI 2017 + SPRSound + KAUH) |
+| `findings.cough_type` | `cough_dry` / `cough_wet` + `wet_probability`, `coughs_detected` | Cough model (COUGHVID v3), when `audio_type=cough` |
+| `findings.crackles`, `findings.wheezes` | max probability, fraction of recording | Crackle/wheeze detector (SPRSound events), experimental |
 
-| Class | Built from (ICBHI 2017 diagnoses) |
+Cross-validated results on unseen patients:
+
+| Model | Result |
 |---|---|
-| `healthy_lungs` | Healthy |
-| `chronic_respiratory_disease` | COPD, bronchiectasis, asthma |
-| `acute_respiratory_infection` | Pneumonia, URTI, LRTI, bronchiolitis |
+| Lung 3-class, pooled | 0.60 balanced accuracy |
+| Lung 3-class, on a dataset it was not trained on | 0.33–0.41 (chance 0.33) |
+| Cough dry/wet | 0.64 |
+| Detector on SPRSound | AUC 0.78 crackle / 0.86 wheeze |
 
-A separate cough model reports cough type (`cough_dry` / `cough_wet`) as a finding.
-Hantavirus and "bacterial respiratory disease" were removed: no public recordings exist for them.
-
-## Project Structure
-
-```
-backend/
-├── main.py                 # FastAPI server entry point
-├── config.py              # Configuration and constants
-├── requirements.txt       # Python dependencies
-├── setup_data.py          # Generate synthetic training data
-├── train_audio_model.py   # Train audio classifier
-├── train_video_model.py   # Train video classifier
-├── train_sensor_model.py  # Train sensor classifier
-│
-├── api/
-│   └── routes/
-│       └── diagnosis.py   # Diagnosis endpoints
-│
-├── ml_models/
-│   ├── model_manager.py   # Ensemble prediction
-│   ├── audio_model.py     # Audio classification
-│   ├── video_model.py     # Video analysis
-│   └── sensor_model.py    # Sensor data analysis
-│
-├── data_pipeline/
-│   ├── data_loader.py     # Load datasets
-│   ├── preprocessor.py    # Audio/video/sensor preprocessing
-│   └── dataset_generator.py  # Generate synthetic data
-│
-└── utils/
-    └── logger.py          # Logging setup
-```
-
-## Quick Start
-
-### 1. Install Dependencies
+## Quick start
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements.txt               # Python 3.9–3.11; ffmpeg must be on PATH
+python prepare_datasets.py --download-panns   # 358 MB PANNs weights (optional, see below)
+python main.py                                # http://localhost:8000, docs at /docs
 ```
 
-### 2. Real-data audio models (recommended)
+The trained model heads are already in `ml_models/weights/`.
 
-```bash
-python prepare_datasets.py --download   # ~3.5 GB: ICBHI 2017 + COUGHVID v3, then builds features
-python train_audio_model.py --task lung  # healthy / chronic / acute  (patient-grouped 5-fold CV + final model)
-python train_audio_model.py --task cough # dry / wet cough           (5-fold CV + final model)
+**PANNs weights:**
+- **Default models:** with PyTorch and the weights in `ml_models/weights/panns/`, the backend uses the pretrained-embedding models.
+- **Fallback:** without them it falls back to the NumPy-only log-mel models automatically, with no crackle/wheeze findings.
+
+Docker: `docker build -t avchon-backend .` (see [../DEPLOYMENT.md](../DEPLOYMENT.md)).
+
+## Structure
+
+```
+backend/
+├── main.py                     # FastAPI app: CORS (CORS_ORIGINS), /health, /models/status, /metrics; loads models at startup
+├── config.py                   # classes, model paths, signal/training settings, ensemble weights
+├── requirements.txt
+├── Dockerfile, .dockerignore
+├── api/routes/diagnosis.py     # POST /api/diagnose
+├── ml_models/
+│   ├── model_manager.py        # loads all models; weighted ensemble over trained modalities
+│   ├── audio_model.py          # AudioModel (lung) / CoughModel: PANNs first, log-mel fallback, mock last
+│   ├── pretrained_heads.py     # PannsLungModel, PannsCoughModel, crackle/wheeze detector, LinearHead
+│   ├── panns.py                # PANNs Cnn14 feature extractor (torch.stft front end)
+│   ├── cough_segmentation.py   # cough burst detection
+│   ├── audio_features.py       # audio loading (ffmpeg for webm/m4a), 10 s windows, 64-band log-mel
+│   ├── linear_audio.py         # log-mel linear models (NumPy inference)
+│   ├── audio_networks.py       # optional audio CNN + portable .npz weights
+│   ├── video_model.py, sensor_model.py
+│   └── weights/                # *.npz heads, *_metrics.json, pretrained_metrics.json,
+│                               # TRAINING_REPORT.md, panns/ (git-ignored, 358 MB)
+├── data_pipeline/
+│   ├── panns_features.py       # PANNs feature extraction for all datasets
+│   ├── data_loader.py, preprocessor.py, dataset_generator.py
+├── prepare_datasets.py         # downloads + feature building
+├── train_pretrained_models.py  # default audio models: CV, leave-one-dataset-out, final heads
+├── train_audio_model.py        # log-mel models (--task lung|cough, --arch linear|cnn)
+├── train_video_model.py, train_sensor_model.py, setup_data.py   # synthetic-data pipeline
+├── verify_backend.py
+└── utils/logger.py
 ```
 
-Weights are written to `ml_models/weights/{lung_sound,cough}_model.npz` together with
-`{lung,cough}_metrics.json` (cross-validation results). ffmpeg must be on PATH to decode
-COUGHVID's webm/ogg files. Pre-trained weights are already in `ml_models/weights/`.
+## API
 
-See `ml_models/weights/TRAINING_REPORT.md` for the data sources, label mapping and results.
+### `GET /health`
+`{"status": "healthy", "version": "1.0.0"}`. Answers once the models are loaded.
 
-### 2a. Pretrained (PANNs) models - used by default when available
+### `GET /models/status`
+`audio_model_loaded`, `cough_model_loaded`, `video_model_loaded`, `sensor_model_loaded` and `ensemble_ready`. Each is true only when **trained** weights are loaded.
 
-```bash
-python prepare_datasets.py --download-panns      # 358 MB PANNs Cnn14 weights (needed to run them)
-# to retrain from scratch:
-python prepare_datasets.py --download --download-extra   # + SPRSound, KAUH (~5 GB)
-python prepare_datasets.py --panns               # PANNs features (~1.5 h on CPU)
-python train_pretrained_models.py                # CV, leave-one-dataset-out, final heads
-```
+### `GET /metrics`
+Prometheus metrics (`prometheus-fastapi-instrumentator`).
 
-The lung model also returns crackle/wheeze findings (experimental); the cough model
-segments the coughs first. Without PyTorch or the PANNs weights the backend uses the
-log-mel models automatically.
+### `POST /api/diagnose` (`multipart/form-data`)
 
-### 2b. Synthetic Training Data (video / sensor only)
+| Field | Notes |
+|---|---|
+| `audio_file` | wav / webm / ogg / m4a |
+| `audio_type` | `lung` (default): breath/stethoscope recording, feeds the diagnosis. `cough`: returns the dry/wet finding only |
+| `video_file` | mp4 |
+| `sensor_data` | JSON string `{"x": [...], "y": [...], "z": [...]}` |
+| `age`, `gender`, `respiratory_condition`, `fever_muscle_pain` | Optional; used by the cough model only if trained with them (the current one is not) |
 
-```bash
-python setup_data.py
-```
-
-This creates mock datasets for all conditions across all three modalities (audio, video, sensor).
-
-### 3. Train Models
-
-```bash
-python train_audio_model.py
-python train_video_model.py
-python train_sensor_model.py
-```
-
-Models will be saved to `backend/ml_models/weights/`
-
-### 4. Start API Server
-
-```bash
-python main.py
-```
-
-Server runs on `http://localhost:8000`
-
-## API Endpoints
-
-### Health Check
-```
-GET /health
-```
-
-### Multimodal Diagnosis
-```
-POST /api/diagnose
-Content-Type: multipart/form-data
-
-- audio_file: audio file (optional; wav/webm/ogg/m4a)
-- audio_type: "lung" (default, stethoscope/breath -> diagnosis) or "cough" (-> dry/wet finding)
-- video_file: MP4 video file (optional)
-- sensor_data: JSON string with x, y, z arrays (optional)
-```
-
-### Single Modality Diagnosis
-```
-POST /api/diagnose/audio-only
-POST /api/diagnose/video-only
-POST /api/diagnose/sensor-only
-```
-
-## Response Format
+Response:
 
 ```json
 {
@@ -152,96 +106,89 @@ POST /api/diagnose/sensor-only
   "modalities_used": ["audio"],
   "modalities_skipped": ["video"],
   "mock": false,
-  "findings": {},
-  "scores": {
-    "audio": 0.85,
-    "video": 0.89,
-    "sensor": 0.86
-  }
+  "findings": {
+    "crackles": {"max_probability": 0.12, "fraction_of_recording": 0.0},
+    "wheezes": {"max_probability": 0.91, "fraction_of_recording": 0.4},
+    "adventitious_sounds_note": "Experimental: ..."
+  },
+  "scores": {"audio": 0.87, "video": null, "sensor": null}
 }
 ```
 
-## Model Architecture
+- **Cough-only requests:** return `"prediction": null` with `findings.cough_type`.
+- **Mock scores:** `"mock": true` means no trained model was available for any submitted modality, so the scores are random placeholders.
 
-### Audio Models - trained on real data
-- Default: frozen PANNs Cnn14 (AudioSet) embeddings + linear heads. Lung model trained on
-  ICBHI 2017 + SPRSound + KAUH, cough model on COUGHVID v3 (segmented coughs, soft expert labels),
-  plus a crackle/wheeze detector trained on SPRSound events
-- Cross-dataset tests show diagnosis does not yet transfer to new hospitals/devices - see the report
-- Fallback (no PyTorch / no PANNs weights): the log-mel models below (ICBHI 2017, COUGHVID v3)
-- Input: 10 s windows, 64-band log-mel spectrogram (22.05 kHz, up to 8 kHz), 64 x 431
-- Deployed: logistic regression on per-band mean/std (NumPy-only inference). It matched
-  or beat the CNN in patient-grouped cross-validation (lung 0.67 vs 0.56 balanced accuracy,
-  cough 0.60 vs 0.59)
-- Optional CNN (`--arch cnn`): strided Conv2D stem + 4 conv blocks + global average pooling
-- Lung-sound model: healthy / chronic / acute, window scores averaged over the recording
-- Cough model: dry / wet
-- Full results and limitations: `ml_models/weights/TRAINING_REPORT.md`
+## Models
 
-### Video Model (3D CNN)
-- Input: Video frames (224×224)
-- Architecture: 3D convolutions for temporal features
-- Output: classification over the shared diagnosis classes (still synthetic data)
+| Model | How it works | File |
+|---|---|---|
+| Lung (default) | 16 kHz, 10 s windows → frozen PANNs Cnn14 → logistic regression; window scores averaged | `weights/lung_sound_model_panns.npz` |
+| Crackle/wheeze | logistic regressions on ~2.6 s groups of PANNs frame features | same file |
+| Cough (default) | segment coughs → PANNs → logistic regression trained on soft expert labels | `weights/cough_model_panns.npz` |
+| Lung / cough fallback | 64-band log-mel mean/std → logistic regression, NumPy only | `weights/lung_sound_model.npz`, `weights/cough_model.npz` |
+| Video, sensor | 3D CNN / dense network, no real training data | none (mock, skipped) |
 
-### Sensor Model (Dense)
-- Input: 17 statistical features from accelerometer data
-- Architecture: Dense layers with dropout
-- Output: classification over the shared diagnosis classes (still synthetic data)
+Full specifications: [../MODEL_ARCHITECTURE.md](../MODEL_ARCHITECTURE.md).
 
-### Ensemble
-- Weighted voting: 40% audio, 35% video, 25% sensor
-- Modalities without trained weights (mock output) are left out of the vote and listed in `modalities_skipped`
-- Confidence threshold: 0.6
+## Retraining
 
-## Training Data Format
+```bash
+# default (pretrained-embedding) models
+python prepare_datasets.py --download          # ICBHI 2017 + COUGHVID v3 (~3.5 GB)
+python prepare_datasets.py --download-extra    # SPRSound, KAUH, PANNs weights (~5 GB)
+python prepare_datasets.py --panns             # PANNs features (~1.5 h on CPU)
+python train_pretrained_models.py              # -> weights/*_panns.npz + pretrained_metrics.json
 
-### Audio
-```
-data/raw/audio/
-├── healthy_lungs/
-│   ├── sample_0001.wav
-│   ├── sample_0002.wav
-│   └── ...
-├── chronic_respiratory_disease/
-│   └── ...
-└── ...
+# log-mel fallback models
+python train_audio_model.py --task lung        # --arch cnn for the CNN
+python train_audio_model.py --task cough
+
+# video / sensor (synthetic data only)
+python setup_data.py
+python train_video_model.py
+python train_sensor_model.py
 ```
 
-### Video
+**Data sources:**
+- **ICBHI 2017:** `CoughMamba/icbhi` mirror.
+- **COUGHVID v3:** Zenodo `10.5281/zenodo.7024894`, MD5-verified.
+- **SPRSound:** GitHub, CC BY 4.0.
+- **KAUH:** Mendeley `10.17632/jwyy9np4gv.3`, SHA-256-verified.
+- **PANNs:** Zenodo `10.5281/zenodo.3987831`, MD5-verified.
+
+Datasets and features go to `data/` (git-ignored).
+
+### Custom data for the video / sensor pipeline
+
 ```
-data/raw/video/
-├── healthy_lungs/
-│   ├── sample_0001.mp4
-│   └── ...
-└── ...
+data/raw/video/<class>/*.mp4
+data/raw/sensor/sensor_data.json   # [{"condition": "healthy_lungs", "x": [...], "y": [...], "z": [...]}]
 ```
 
-### Sensor
-```
-data/raw/sensor/
-└── sensor_data.json
-```
+Class folder names must match `config.RESPIRATORY_CONDITIONS`.
 
-JSON format:
-```json
-[
-  {
-    "condition": "chronic_respiratory_disease",
-    "x": [values...],
-    "y": [values...],
-    "z": [values...]
-  }
-]
-```
+## Configuration
 
-## Next Steps
+| Setting | Where | Default |
+|---|---|---|
+| Classes, model paths | `config.py` | see file |
+| `CORS_ORIGINS` | env | `http://localhost:3000,http://localhost:3001` |
+| `WORKERS`, `LOG_LEVEL`, `OMP_NUM_THREADS` | env (Docker) | `1`, `info`, `2` |
+| Ensemble weights | `config.py` | audio 0.40, video 0.35, sensor 0.25; threshold 0.6 |
 
-1. **Collect Real Data**: Replace synthetic data with real respiratory recordings
-2. **Fine-tune Models**: Train on your specific dataset
-3. **Deploy Frontend**: Build Next.js UI for data input
-4. **Integrate Database**: Store diagnostic results
-5. **Add Authentication**: Secure patient data
+Memory: about 0.9 GB idle and 1.3 GB while scoring audio with the PANNs models.
+
+## Next steps
+
+1. **Phone recordings:** collect phone-recorded breathing and cough audio with clinician-confirmed diagnoses (the domain the app will see).
+2. **Breathing rate:** retarget the video and sensor models to breathing-rate estimation, where public data exists.
+3. **Detector data:** add ICBHI per-cycle and HF_Lung event labels to the crackle/wheeze detector.
+4. **Frontend:** update its labels to the 3 classes and show `findings`.
+5. **Before any real patient use:** authentication, storage and a clinical study.
 
 ## License
 
-MIT
+MIT (code).
+
+- **Datasets:** COUGHVID, SPRSound and KAUH are CC BY 4.0; ICBHI 2017 was released for research.
+- **PANNs weights:** CC BY 4.0.

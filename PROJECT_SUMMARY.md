@@ -1,64 +1,91 @@
-# AI Medical Diagnostics System — Project Summary
+# Avchon — Project Summary
 
 ## Overview
 
-Avchon is a full-stack multimodal respiratory diagnostics repository built for educational and research exploration. It combines a modern Next.js frontend with both Python and zero-dependency C11/C++17 diagnostic backends.
+Avchon is a full-stack research system for respiratory analysis from audio, video and motion-sensor data. Its main components:
+
+- **Next.js frontend.**
+- **Python backend:** audio models trained on real public data.
+- **Root fusion engine:** a separate 8-condition demo engine.
+- **Native engine:** a zero-dependency C11/C++17 port.
+- **Deployment:** Docker images, Docker Compose with monitoring, and Kubernetes manifests.
+
+> For education and research only. Not clinically validated; not a medical device.
 
 ---
 
-## System Components
+## Components
 
 ### 1. Frontend (`app/`, `components/`, `hooks/`, `lib/`)
-- **Framework**: Next.js `16.2.6`, React `19`, TypeScript `5.7.3`, Tailwind CSS v4
-- **Primary Diagnostic UI (`RespiAI`)**:
-  - `components/medical/AudioRecorder.tsx` + `hooks/useAudioRecorder.ts`
-  - `components/medical/VideoRecorder.tsx` + `hooks/useVideoRecorder.ts`
-  - `components/medical/SensorRecorder.tsx` + `hooks/useSensorRecorder.ts`
-  - `components/medical/DiagnosticSystem.tsx` & `DiagnosisResult.tsx`
-  - `lib/config.ts` & `lib/api-client.ts` (multipart submission to `NEXT_PUBLIC_API_BASE_URL`)
-- **Supporting Clinical Intake & AI Route**:
-  - `app/api/diagnose/route.ts` (Next.js App Router endpoint using Vercel AI SDK `generateText` + Zod schema)
-  - `lib/diagnostic-context.tsx`, `lib/types.ts`, and supporting components (`audio-analyzer.tsx`, `video-analyzer.tsx`, `sensor-input.tsx`, `patient-questionnaire.tsx`, `results-dashboard.tsx`)
+- **Stack:** Next.js 16.2.6, React 19, TypeScript 5.7.3, Tailwind CSS v4, Radix/shadcn UI.
+- **Diagnostic UI:**
+  - **Recorders:** audio, video and sensor (`components/medical/*`, `hooks/use*Recorder.ts`).
+  - **Workflow:** `DiagnosticSystem` sends the recordings to the backend's `POST /api/diagnose` and shows the result in `DiagnosisResult`.
+- **Optional AI assessment:** `app/api/diagnose/route.ts` (Vercel AI SDK + Zod, via the AI Gateway).
+- **Open item:** the frontend's label list still uses the 7 legacy classes.
 
-### 2. Deep Learning Backend (`backend/`)
-- **Framework**: FastAPI + Uvicorn + TensorFlow/Keras + Librosa + OpenCV
-- **7 Target Classes** (`backend/config.py`): `healthy_lungs`, `asthma`, `pneumonia`, `cough_dry`, `cough_wet`, `hantavirus`, `bacterial_respiratory_disease`
-- **Models & Ensemble**:
-  - `AudioModel`: Mel-spectrogram 2D CNN with `GlobalAveragePooling2D` (`train_audio_model.py`)
-  - `VideoModel`: RGB 3D CNN with `GlobalAveragePooling3D` (`train_video_model.py`) + Farneback optical flow extraction
-  - `SensorModel`: 17-feature Dense NN (`128 → 64 → 32 → 7`, `train_sensor_model.py`)
-  - `ModelManager`: Weighted ensemble (`0.40` audio, `0.35` video, `0.25` sensor; `CONFIDENCE_THRESHOLD = 0.60`)
-- **Tooling**: `setup_data.py` (synthetic generator), `verify_backend.py` (module check), `data_pipeline/*`
+### 2. Backend (`backend/`)
+- **Stack:** FastAPI, Uvicorn, PyTorch (PANNs), TensorFlow/Keras (video, sensor, optional CNN), librosa, scikit-learn, ffmpeg.
+- **Lung-sound model:**
+  - **Method:** frozen PANNs Cnn14 embeddings → linear head.
+  - **Classes:** `healthy_lungs` / `chronic_respiratory_disease` / `acute_respiratory_infection`.
+  - **Data:** ICBHI 2017 + SPRSound + KAUH.
+  - **Findings:** an experimental crackle/wheeze detector, trained on SPRSound events.
+- **Cough model:** segments the coughs, then PANNs → dry/wet head trained on COUGHVID v3 with soft expert labels.
+- **Fallback:** NumPy-only log-mel linear models when PyTorch or the PANNs weights are absent.
+- **Video and sensor models:** network definitions only. There is no suitable public data, so the ensemble skips them while they are untrained.
+- **Ensemble:** 0.40 / 0.35 / 0.25 over modalities with real weights. It reports `modalities_used` and `modalities_skipped`.
+- **Ops:**
+  - **Startup:** loads the models before `/health` answers.
+  - **Monitoring:** Prometheus `/metrics`.
+  - **Config:** `CORS_ORIGINS` environment variable.
+  - **Tools:** reproducible downloads with checksums (`prepare_datasets.py`) and training/evaluation scripts.
 
-### 3. Root Python Fusion Engine & DevOps Stack
-- **Files**: `main.py`, `api.py`, `conditions.py`, `config.py`, `audio_analyzer.py`, `touch_analyzer.py`, `video_analyzer.py`, `fusion_engine.py`, `download_dataset.py`
-- **8 Target Classes** (`conditions.py`): `normal`, `pneumonia`, `asthma`, `copd`, `pleural_effusion`, `pneumothorax`, `bronchitis`, `pulmonary_edema`
-- **Model**: 31 engineered features (`13` audio + `9` touch + `9` video) fed into `StandardScaler` + `CalibratedClassifierCV(RandomForestClassifier(n_estimators=300))`, persisted as `model.joblib`. Supports Kaggle ICBHI data (`download_dataset.py`) or internal synthesis (`500` samples/class).
-- **Containerization & Observability**: `pyproject.toml` + `uv.lock`, `Makefile`, `Dockerfile` (`python:3.12-slim`), `docker-compose.yml` (`api`, `nginx`, `prometheus`, `grafana`), `nginx.conf`, `prometheus.yml`
+**Honest status of the audio models** (unseen patients or clips):
+- **Lung diagnosis:** 0.60 balanced accuracy pooled, but near chance (0.33–0.41) on a dataset it wasn't trained on.
+- **Cough:** dry/wet 0.64.
+- **Healthy vs disease:** partly transfers with pretrained features (AUC 0.76 on unseen ICBHI).
 
-### 4. Native C11 & C++17 Engine (`native/`)
-- **Build System**: CMake 3.16+ (`avchon_c` C11 static library, `avchon_cpp` C++17 static library)
-- **DSP & Analyzers (C11)**: Radix-2 & Bluestein FFT, 128-band Mel spectrogram, 3rd-order Butterworth `filtfilt`, peak detection, WAV I/O, and audio/touch/video feature extractors
-- **ML & Server (C++17)**: Self-contained JSON parser/serializer, 300-tree CART Random Forest (`model.bin`), `FusionEngine`, `Conv2D`/`Conv3D`/`Dense` neural networks with Adam training, `ModelManager`, and portable WinSock2/POSIX `AvchonHttpServer`
-- **Executables**: `avchon_cli`, `avchon_server`, `avchon_backend_cli`, and `avchon_tests` (`ctest`)
+See `backend/ml_models/weights/TRAINING_REPORT.md`.
+
+### 3. Root fusion engine (`api.py`, `main.py`, `fusion_engine.py`, …)
+- **Classes:** 8 (`normal`, `bronchitis`, `asthma`, `pneumonia`, `copd`, `pleural_effusion`, `pneumothorax`, `pulmonary_edema`).
+- **Features:** 31 (13 audio + 9 touch + 9 video).
+- **Model:** `StandardScaler` → calibrated 300-tree Random Forest, saved as `model.joblib`.
+- **Training data:** synthetic. Real ICBHI audio features are used if the Kaggle copy is present.
+- **Interfaces:** CLI (`demo`, `accuracy`, `plot`) and a FastAPI REST API.
+
+### 4. Native engine (`native/`)
+- **Build:** CMake.
+- **C11 layer:** DSP (FFT, Bluestein, mel spectrogram, Butterworth `filtfilt`, WAV I/O) and the analyzers.
+- **C++17 layer:** JSON, Random Forest, the fusion engine, neural networks with Adam, and a WinSock2/POSIX HTTP server.
+- **Executables:** `avchon_cli`, `avchon_server`, `avchon_backend_cli`, `avchon_tests`.
+- **Scope:** ports the root engine and the **original 7-class** backend, not the new real-data audio models.
+
+### 5. Deployment (`Dockerfile*`, `docker-compose.yml`, `k8s/`)
+- **Images:**
+  - **`avchon-backend`:** CPU-only TF/PyTorch, PANNs weights baked in and checksum-verified, ffmpeg, non-root, read-only filesystem.
+  - **`avchon-frontend`:** Next.js standalone.
+  - **`avchon-fusion`:** the root API.
+- **Compose:** nginx (`/` → frontend, `/backend/*` → backend), Prometheus and Grafana (datasource pre-provisioned). The fusion API is an optional profile.
+- **Kubernetes:**
+  - **Workloads:** backend and frontend Deployments/Services, HPA (2–6 backend pods), PodDisruptionBudgets.
+  - **Ingress:** ingress-nginx with the same routing as nginx.
+  - **Security:** namespace enforces the restricted Pod Security Standard.
 
 ---
 
-## Documentation Map
+## Documentation map
 
 | File | Purpose |
-|------|---------|
-| [README.md](README.md) | High-level overview and quick start |
-| [SETUP_GUIDE.md](SETUP_GUIDE.md) | Installation, training, Docker, and CMake instructions |
-| [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) | Deep learning & 31-feature fusion specifications |
-| [FRONTEND.md](FRONTEND.md) | Next.js components, hooks, and API integration |
-| [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Command and endpoint cheat sheet |
-| [PROJECT_COMPLETION.md](PROJECT_COMPLETION.md) | Component & feature checklist |
-| [backend/README.md](backend/README.md) | Deep learning backend details |
-| [native/README.md](native/README.md) | Native C11 & C++17 stack details |
-
----
-
-## Important Disclaimer
-
-All diagnostic models, synthetic generators, and clinical summaries in this repository are **for educational and research purposes only**. They are not clinically validated and must not be used for medical diagnosis or patient treatment.
+|---|---|
+| [README.md](README.md) | Overview and quick start |
+| [SETUP_GUIDE.md](SETUP_GUIDE.md) | Installation, configuration, training, troubleshooting |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Docker and Kubernetes |
+| [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md) | Model specifications |
+| [backend/ml_models/weights/TRAINING_REPORT.md](backend/ml_models/weights/TRAINING_REPORT.md) | Datasets, results, limitations |
+| [FRONTEND.md](FRONTEND.md) | Frontend guide |
+| [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Cheat sheet |
+| [PROJECT_COMPLETION.md](PROJECT_COMPLETION.md) | Done / open checklist |
+| [backend/README.md](backend/README.md) | Backend guide |
+| [native/README.md](native/README.md) | Native engine guide |

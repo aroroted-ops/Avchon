@@ -57,6 +57,8 @@ enforces the *restricted* Pod Security Standard.
 
 ### Deploy
 
+> The `make` targets here are in `Makefile.new`. Rename it to `Makefile` first.
+
 ```bash
 # 1. build and push images to a registry your cluster can pull from
 make push REGISTRY=ghcr.io/<you> IMAGE_TAG=v1

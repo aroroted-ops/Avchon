@@ -1,79 +1,76 @@
-# AI Medical Diagnostics System — Implementation Checklist
+# Avchon — Implementation Checklist
 
-This checklist tracks the implemented components currently in the repository across all four layers: **Next.js Frontend**, **Deep Learning Backend (`backend/`)**, **Root Python Fusion & Docker Stack**, and **Native C11/C++17 Engine (`native/`)**.
-
----
-
-## 1. Frontend (Next.js 16 + React 19 + TypeScript)
-
-- [x] Main `RespiAI` page (`app/page.tsx`) & root layout (`app/layout.tsx`, `app/globals.css`)
-- [x] Medical recording & results components (`components/medical/`):
-  - [x] `AudioRecorder.tsx` + `hooks/useAudioRecorder.ts`
-  - [x] `VideoRecorder.tsx` + `hooks/useVideoRecorder.ts`
-  - [x] `SensorRecorder.tsx` + `hooks/useSensorRecorder.ts`
-  - [x] `DiagnosisResult.tsx`
-  - [x] `DiagnosticSystem.tsx`
-- [x] Supporting clinical intake & dashboard components (`audio-analyzer.tsx`, `video-analyzer.tsx`, `sensor-input.tsx`, `patient-questionnaire.tsx`, `results-dashboard.tsx`, `lib/diagnostic-context.tsx`, `lib/types.ts`)
-- [x] Frontend API client & configuration (`lib/api-client.ts`, `lib/config.ts`, `.env.local`)
-- [x] Optional Next.js App Router AI assessment endpoint (`app/api/diagnose/route.ts`) using Vercel AI SDK + Zod
+Status of the repository across its layers. Last updated 5 December 2026.
 
 ---
 
-## 2. Deep Learning Backend (`backend/` — 7 Classes)
+## 1. Frontend (Next.js 16 + React 19)
 
-- [x] FastAPI server (`backend/main.py`) with CORS, `/`, `/health`, `/models/status`, `/docs`
-- [x] Active diagnosis router (`backend/api/routes/diagnosis.py`) exposing `POST /api/diagnose`
-- [x] Additional single-modality route definitions (`backend/api/routes.py`) for `/api/diagnose/audio-only`, `/api/diagnose/video-only`, `/api/diagnose/sensor-only`
-- [x] Model wrappers (`backend/ml_models/`):
-  - [x] `AudioModel` (Mel spectrogram 2D CNN + fallback mock mode)
-  - [x] `VideoModel` (RGB frame + optical flow extraction + 3D CNN + fallback mock mode)
-  - [x] `SensorModel` (17-feature Dense NN + fallback mock mode)
-  - [x] `ModelManager` (weighted ensemble: `0.40` / `0.35` / `0.25`, `CONFIDENCE_THRESHOLD = 0.60`)
-- [x] Data pipeline (`backend/data_pipeline/`): `DataLoader`, `AudioPreprocessor`, `VideoPreprocessor`, `SensorPreprocessor`, `DatasetGenerator`, `DatasetManager`
-- [x] Training & verification scripts: `setup_data.py`, `train_audio_model.py`, `train_video_model.py`, `train_sensor_model.py`, `verify_backend.py`
+- [x] Main page, layout and styles (`app/`)
+- [x] Recorders: `AudioRecorder` / `VideoRecorder` / `SensorRecorder` + hooks
+- [x] `DiagnosticSystem` workflow and `DiagnosisResult`
+- [x] Intake and AI assessment views (`patient-questionnaire`, `results-dashboard`, …) and `app/api/diagnose/route.ts`
+- [x] API client and config (`lib/api-client.ts`, `lib/config.ts`)
+- [x] Docker image (`Dockerfile.frontend`, standalone output)
+- [ ] Update `RESPIRATORY_CONDITIONS` to the backend's 3 lung classes
+- [ ] Show `findings` (crackles, wheezes, cough type) and `mock` warnings in `DiagnosisResult`
+- [ ] Add a cough recording mode (`audio_type=cough`)
+- [ ] Remove or reroute the single-modality calls (`/api/diagnose/audio-only` etc. exist only in the native server)
 
----
+## 2. Backend (`backend/`)
 
-## 3. Root Python Fusion Engine & DevOps Stack (8 Classes)
+- [x] FastAPI app: `/health`, `/models/status`, `/docs`, `/metrics`, `POST /api/diagnose`
+- [x] Models load once at startup, each independently; untrained modalities are left out of the ensemble
+- [x] Configurable CORS (`CORS_ORIGINS`)
+- [x] **Lung-sound model on real data**: PANNs Cnn14 embeddings + linear head, ICBHI 2017 + SPRSound + KAUH
+- [x] **Cough model on real data**: cough segmentation + PANNs + soft expert labels (COUGHVID v3)
+- [x] Crackle/wheeze detector (SPRSound events), returned as an experimental finding
+- [x] Log-mel NumPy-only fallback models
+- [x] Reproducible data pipeline: checksummed downloads (`prepare_datasets.py`), PANNs feature extraction
+- [x] Evaluation: patient-grouped CV, per-dataset results, leave-one-dataset-out (`TRAINING_REPORT.md`, `pretrained_metrics.json`)
+- [x] Portable weights (`.npz`), verified on the pinned stack (TF 2.14, PyTorch 2.1.1, NumPy 1.24)
+- [x] Docker image (`backend/Dockerfile`)
+- [ ] Lung diagnosis that generalises to new hospitals/devices (currently near chance on an unseen dataset)
+- [ ] ICBHI per-cycle crackle/wheeze labels in the detector (needs the Kaggle/official copy with `.txt` annotations)
+- [ ] HF_Lung V1 in the detector (downloaded, not used)
+- [ ] Video model on real data (public data has breathing-rate labels, not diagnoses: retarget to breathing rate)
+- [ ] Sensor model on real data (same)
+- [ ] Phone-recorded audio with clinician-confirmed diagnoses (the deployment domain)
+- [ ] Root endpoint `/` lists `/diagnose`; the route is `/api/diagnose`
 
-- [x] 8-class clinical database (`conditions.py`)
-- [x] Domain analyzers (`audio_analyzer.py`, `touch_analyzer.py`, `video_analyzer.py`)
-- [x] 31-feature calibrated Random Forest pipeline (`fusion_engine.py`, `model.joblib` persistence)
-- [x] Kaggle `Respiratory_Sound_Database` downloader (`download_dataset.py`)
-- [x] Root CLI (`main.py` — `demo`, `accuracy`, `plot`)
-- [x] Root FastAPI REST API (`api.py` — `/health`, `/ready`, `/conditions`, `/diagnose`, `/diagnose/upload`, `/waveform/{condition}`, `/motion/{condition}`, `/accuracy`)
-- [x] Dependency & container tooling (`pyproject.toml`, `uv.lock`, `config.py`, `Makefile`, `Dockerfile`, `docker-compose.yml`, `nginx.conf`, `prometheus.yml`)
+## 3. Root fusion engine (8 classes)
 
----
+- [x] Conditions database, analyzers, 31-feature calibrated Random Forest, CLI and REST API
+- [x] Kaggle ICBHI downloader (`download_dataset.py`)
+- [x] Fixed missing `numpy` import in `fusion_engine.py` (the API crashed on startup)
+- [x] Docker image (`Dockerfile`), pinned from `uv.lock`
+- [ ] Real touch/video data (touch and video features are simulated from the label)
 
-## 4. Native C11 & C++17 Stack (`native/`)
+## 4. Native C11 & C++17 engine (`native/`)
 
-- [x] C11 core library (`avchon_c`): `common`, `conditions`, `dsp` (FFT/Bluestein, Mel spectrogram, Butterworth `filtfilt`, WAV I/O), `audio_analyzer`, `touch_analyzer`, `video_analyzer`
-- [x] C++17 library (`avchon_cpp`): `json`, `random_forest` (300-tree CART RF, `model.bin`), `fusion_engine`, `neural_net` (`Conv2D`, `Conv3D`, `Dense`, `Adam`, `ModelManager`, `DatasetGenerator`), `http_server` (WinSock2/POSIX HTTP/1.1)
-- [x] Executables:
-  - [x] `avchon_cli` (`demo`, `accuracy`, `export`)
-  - [x] `avchon_server` (unified server exposing both root 8-class endpoints and `/api/diagnose*` 7-class endpoints)
-  - [x] `avchon_backend_cli` (`setup-data`, `train-sensor`, `verify`)
-  - [x] `avchon_tests` (`ctest` unit and integration suite)
+- [x] C11 DSP and analyzers; C++17 JSON, Random Forest, fusion engine, neural networks, HTTP server
+- [x] `avchon_cli`, `avchon_server`, `avchon_backend_cli`, `avchon_tests`
+- [ ] Port of the new backend classes / real-data audio models
 
----
+## 5. Deployment and operations
 
-## 5. Documentation
+- [x] Docker Compose: frontend, backend, nginx, Prometheus, Grafana (+ optional fusion API)
+- [x] nginx routing `/` → frontend, `/backend/*` → backend; `/metrics` kept internal
+- [x] Grafana datasource provisioning; password from `.env`
+- [x] Kubernetes manifests (kustomize): Deployments, Services, HPA, PDBs, Ingress, restricted Pod Security
+- [x] Manifests validated against Kubernetes 1.28 and 1.31 schemas; containers tested with the pod security settings
+- [x] `.gitattributes` keeps container/config files on LF line endings
+- [ ] Swap `Makefile.new` → `Makefile`
+- [ ] Deploy to a real cluster (not yet tested end to end on Kubernetes)
+- [ ] HTTPS (TLS blocks in the ingress), NetworkPolicy, CI pipeline for image builds
 
-- [x] [README.md](README.md)
-- [x] [SETUP_GUIDE.md](SETUP_GUIDE.md)
-- [x] [MODEL_ARCHITECTURE.md](MODEL_ARCHITECTURE.md)
-- [x] [FRONTEND.md](FRONTEND.md)
-- [x] [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
-- [x] [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md)
-- [x] [PROJECT_COMPLETION.md](PROJECT_COMPLETION.md)
-- [x] [backend/README.md](backend/README.md)
-- [x] [native/README.md](native/README.md)
+## 6. Documentation
 
----
+- [x] README, SETUP_GUIDE, DEPLOYMENT, MODEL_ARCHITECTURE, FRONTEND, QUICK_REFERENCE, PROJECT_SUMMARY, PROJECT_COMPLETION
+- [x] backend/README, native/README, TRAINING_REPORT
 
-## Remaining Real-World / Clinical Milestones (Not Yet Implemented)
+## 7. Clinical and regulatory (not started)
 
-- [ ] Real clinical dataset training and validation for `backend/` `.h5` models
-- [ ] Authentication, authorization, and encrypted patient data persistence
-- [ ] Clinical validation & regulatory compliance (HIPAA / FDA / CE) — currently strictly educational/research only
+- [ ] Authentication, authorisation, encrypted storage of patient data
+- [ ] Clinical study with ethics approval (UK: HRA/REC) and clinician-labelled data
+- [ ] Clinical validation and regulatory work (UK MHRA / UKCA, EU MDR, FDA). Strictly research software until then

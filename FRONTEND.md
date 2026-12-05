@@ -1,231 +1,177 @@
-# AI Medical Diagnostics System — Frontend Documentation
+# Avchon — Frontend Documentation
 
-Next.js 16 + React 19 frontend (`RespiAI`) for respiratory condition diagnostics with audio, video, and sensor data capture.
+Next.js 16 + React 19 web app (`RespiAI`) that records audio, video and motion-sensor data, sends it to the backend and shows the result.
 
 ---
 
-## Tech Stack
+## Tech stack
 
-- **Framework**: Next.js `16.2.6` (App Router)
-- **UI**: React `19`, TypeScript `5.7.3`
-- **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss`, `postcss.config.mjs`, `app/globals.css`), `tw-animate-css`
-- **Components & Charts**: Radix UI primitives (`components/ui/`), `lucide-react`, `recharts`, `sonner`
-- **AI SDK Route**: `ai` (`^6.0.193`) + `zod` (`^3.24.1`) in `app/api/diagnose/route.ts`
+- **Framework:** Next.js `16.2.6` (App Router), React 19, TypeScript `5.7.3`
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/postcss`, `app/globals.css`), `tw-animate-css`
+- **UI:** Radix / shadcn primitives (`components/ui/`), `lucide-react`, `recharts`, `sonner`
+- **AI route:** `ai` (`^6.0.193`) + `zod` in `app/api/diagnose/route.ts`, via the Vercel AI Gateway
+- **Package manager:** pnpm 9 (`pnpm-lock.yaml`, lockfile v9)
 
 ---
 
 ## Features
 
-### 1. Audio Recording (`AudioRecorder`)
-- Real-time microphone capture via `MediaRecorder` (`getUserMedia`)
-- Duration timer and playback preview
-- Clear / re-record support
-
-### 2. Video Recording (`VideoRecorder`)
-- Live webcam preview and video recording
-- Duration tracking and playback
-- Clear / re-record support
-
-### 3. Sensor Data Collection (`SensorRecorder`)
-- Browser `DeviceMotionEvent` accelerometer capture across 3 axes (`x`, `y`, `z`)
-- Sample count / duration feedback
-
-### 4. Multimodal Diagnosis (`DiagnosticSystem` + `DiagnosisResult`)
-- Submits any combination of audio, video, and sensor data via `multipart/form-data`
-- Displays predicted condition, confidence score, per-modality scores, severity badge, and recommendations
+1. **Audio recording** (`AudioRecorder`, `useAudioRecorder`): microphone capture with `MediaRecorder`, timer, playback, re-record. Browsers record webm/ogg; the backend decodes these with ffmpeg.
+2. **Video recording** (`VideoRecorder`, `useVideoRecorder`): webcam preview, recording, playback.
+3. **Motion sensor** (`SensorRecorder`, `useSensorRecorder`): `DeviceMotionEvent` accelerometer x/y/z (phones; needs HTTPS or localhost).
+4. **Diagnosis** (`DiagnosticSystem` → `DiagnosisResult`): sends any combination of the three inputs to the backend as `multipart/form-data` and shows prediction, confidence and per-modality scores.
+5. **AI assessment** (optional; `results-dashboard.tsx` → `app/api/diagnose/route.ts`): sends a `DiagnosticSession` (questionnaire, findings, vitals) to an LLM for a structured, educational summary.
 
 ---
 
-## Directory Structure
+## Directory structure
 
 ```
 app/
-├── page.tsx                        # Main RespiAI page (renders DiagnosticSystem)
-├── layout.tsx                      # Root layout & font/analytics setup
-├── globals.css                     # Tailwind CSS v4 global styles
-└── api/diagnose/route.ts           # Optional Next.js AI SDK diagnostic endpoint
+├── page.tsx                     # Main page (DiagnosticSystem)
+├── layout.tsx                   # Root layout, fonts, Vercel Analytics in production
+├── globals.css
+└── api/diagnose/route.ts        # Optional AI assessment endpoint (Next.js server route)
 
 components/
-├── medical/                        # Primary RespiAI components
-│   ├── AudioRecorder.tsx           # Microphone capture component
-│   ├── VideoRecorder.tsx           # Webcam capture component
-│   ├── SensorRecorder.tsx          # Accelerometer capture component
-│   ├── DiagnosisResult.tsx         # Diagnosis results & confidence visualization
-│   ├── DiagnosticSystem.tsx        # Main tabbed workflow orchestrator
-│   └── index.ts                    # Barrel exports
-├── ui/                             # Radix / shadcn UI components
-├── audio-analyzer.tsx              # Supporting audio analysis UI
-├── video-analyzer.tsx              # Supporting video analysis UI
-├── sensor-input.tsx                # Supporting vital signs input UI
-├── patient-questionnaire.tsx       # Patient demographics & symptom intake
-├── results-dashboard.tsx           # AI assessment dashboard
-└── theme-provider.tsx              # Light/dark theme wrapper
+├── medical/
+│   ├── AudioRecorder.tsx, VideoRecorder.tsx, SensorRecorder.tsx
+│   ├── DiagnosisResult.tsx      # Result display
+│   ├── DiagnosticSystem.tsx     # Tabbed workflow; calls submitDiagnosis()
+│   └── index.ts
+├── ui/                          # Radix / shadcn primitives
+├── audio-analyzer.tsx, video-analyzer.tsx, sensor-input.tsx,
+│   patient-questionnaire.tsx, results-dashboard.tsx   # intake + AI assessment views
+└── theme-provider.tsx
 
-hooks/
-├── useAudioRecorder.ts             # Audio recording state & MediaRecorder logic
-├── useVideoRecorder.ts             # Video recording state & stream preview
-├── useSensorRecorder.ts            # DeviceMotionEvent accelerometer hook
-├── use-mobile.ts                   # Viewport breakpoint helper
-└── use-toast.ts                    # Toast helper
-
-lib/
-├── config.ts                       # API_BASE_URL, API_ENDPOINTS, RESPIRATORY_CONDITIONS, CONFIDENCE_LEVELS
-├── api-client.ts                   # submitDiagnosis, submitAudioDiagnosis, submitVideoDiagnosis, submitSensorDiagnosis
-├── diagnostic-context.tsx          # Context provider for DiagnosticSession workflow
-├── types.ts                        # TypeScript interfaces for sessions, symptoms, vitals, assessments
-└── utils.ts                        # Class-name merge helper (cn)
+hooks/   useAudioRecorder.ts, useVideoRecorder.ts, useSensorRecorder.ts, use-mobile.ts, use-toast.ts
+lib/     config.ts, api-client.ts, diagnostic-context.tsx, types.ts, utils.ts
 ```
 
 ---
 
-## Installation & Running
+## Running
 
 ```bash
-# Install dependencies
 pnpm install
-# or: npm install
-
-# Configure .env.local at project root
-# NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
-
-# Start development server (http://localhost:3000)
-pnpm dev
-
-# Lint and production build
+pnpm dev            # http://localhost:3000
 pnpm lint
-pnpm build
-pnpm start
+pnpm build && pnpm start
 ```
 
-> Make sure a compatible backend is running on port `8000` (either `backend/main.py` or `native/build/avchon_server`).
+`.env.local`:
+
+```bash
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api   # backend; default if unset
+AI_GATEWAY_API_KEY=...                               # only for the AI assessment route
+```
+
+The backend must be running (`backend/main.py`, or the native `avchon_server`). By default it accepts browser calls from `http://localhost:3000` and `:3001` (`CORS_ORIGINS`).
+
+### Docker
+
+`Dockerfile.frontend` builds a standalone Next.js server, with `NEXT_OUTPUT=standalone` set only during the Docker build. `NEXT_PUBLIC_API_BASE_URL` is compiled into the browser bundle, so it is a **build argument**.
+
+The default is `/backend/api`. That path works behind the bundled nginx and the Kubernetes ingress, which route `/backend/*` to the backend on the same origin.
+
+```bash
+make build-frontend NEXT_PUBLIC_API_BASE_URL=/backend/api
+```
+
+See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## API integration (`lib/api-client.ts`)
+
+| Function | Request | Served by |
+|---|---|---|
+| `submitDiagnosis({audioFile, videoFile, sensorData})` | `POST ${API_BASE_URL}/diagnose` | Python backend and native server |
+| `submitAudioDiagnosis`, `submitVideoDiagnosis`, `submitSensorDiagnosis` | `POST …/diagnose/audio-only`, `/video-only`, `/sensor-only` | **native server only** (not used by the UI) |
+
+`DiagnosticSystem` uses `submitDiagnosis`. Recorded audio is sent without `audio_type`, so the backend treats it as a **lung / breathing recording**. The cough model (`audio_type=cough`) is not yet reachable from the UI.
+
+Backend response (fields the UI reads are `prediction`, `confidence`, `scores`):
+
+```json
+{
+  "success": true,
+  "prediction": "healthy_lungs",
+  "confidence": 0.97,
+  "class_scores": {"healthy_lungs": 0.97, "chronic_respiratory_disease": 0.02, "acute_respiratory_infection": 0.01},
+  "modalities_used": ["audio"],
+  "modalities_skipped": ["sensor"],
+  "mock": false,
+  "findings": {"crackles": {...}, "wheezes": {...}},
+  "scores": {"audio": 0.97, "video": null, "sensor": null}
+}
+```
+
+### Known gaps with the current backend
+
+| Gap | Effect | Fix |
+|---|---|---|
+| `lib/config.ts` → `RESPIRATORY_CONDITIONS` lists the original 7 classes | The 3 backend classes (`chronic_respiratory_disease`, `acute_respiratory_infection`) have no display name or severity | Replace with the backend classes |
+| `DiagnosisResponse` type lacks `class_scores`, `findings`, `mock`, `modalities_*` | Crackle/wheeze findings and "mock" warnings are not shown | Extend the type and `DiagnosisResult` |
+| No cough recording mode | Dry/wet model unused by the UI | Add a cough option that sends `audio_type=cough` |
 
 ---
 
 ## Configuration (`lib/config.ts`)
 
-### Environment Variable
+- `API_BASE_URL`: `process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'`
+- `API_ENDPOINTS`: `diagnose`, `diagnoseAudioOnly`, `diagnoseVideoOnly`, `diagnoseSensorOnly`
+- `RESPIRATORY_CONDITIONS`: display metadata, currently the 7 legacy classes (see above)
+- `CONFIDENCE_LEVELS`:
 
-```bash
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
-```
-
-Defaults to `'http://localhost:8000/api'` if unset.
-
-### Respiratory Conditions (`RESPIRATORY_CONDITIONS`)
-
-| Key | Display Name | Severity | Icon |
-|-----|--------------|----------|------|
-| `healthy_lungs` | Healthy Lungs | `low` | 🫁 |
-| `asthma` | Asthma | `medium` | ⚠️ |
-| `pneumonia` | Pneumonia | `high` | 🚨 |
-| `cough_dry` | Dry Cough | `low` | 😤 |
-| `cough_wet` | Wet Cough | `medium` | 😷 |
-| `hantavirus` | Hantavirus | `critical` | 🦠 |
-| `bacterial_respiratory_disease` | Bacterial Infection | `high` | ⚠️ |
-
-### Confidence Levels (`CONFIDENCE_LEVELS`)
-
-- **Low**: `0` – `0.6` (`bg-yellow-500`)
-- **Medium**: `0.6` – `0.8` (`bg-orange-500`)
-- **High**: `0.8` – `1.0` (`bg-green-500`)
+| Level | Range | Colour |
+|---|---|---|
+| Low | 0–0.6 | `bg-yellow-500` |
+| Medium | 0.6–0.8 | `bg-orange-500` |
+| High | 0.8–1.0 | `bg-green-500` |
 
 ---
 
-## Hooks Reference
+## Optional AI assessment route (`app/api/diagnose/route.ts`)
 
-### `useAudioRecorder`
-```tsx
-const {
-  isRecording,
-  audioUrl,
-  audioBlob,
-  duration,
-  error,
-  startRecording,
-  stopRecording,
-  clearRecording,
-} = useAudioRecorder();
-```
+This is a Next.js server route at `/api/diagnose` on the **frontend's own origin**. Don't confuse it with the backend's `/api/diagnose`.
 
-### `useVideoRecorder`
-```tsx
-const {
-  isRecording,
-  videoUrl,
-  videoBlob,
-  videoRef,
-  duration,
-  error,
-  startRecording,
-  stopRecording,
-  clearRecording,
-} = useVideoRecorder();
-```
+- **Model:** calls `anthropic/claude-sonnet-4.6` through the Vercel AI Gateway with `generateText` + `Output.object` (Zod schema).
+- **Output:** a structured, educational assessment: possible conditions, urgency, recommendations and limitations.
+- **Requirement:** `AI_GATEWAY_API_KEY` at runtime. In Kubernetes it comes from the optional secret `avchon-frontend-secrets`.
 
-### `useSensorRecorder`
+---
+
+## Hooks
+
 ```tsx
-const {
-  isRecording,
-  sensorData,
-  duration,
-  error,
-  startRecording,
-  stopRecording,
-  clearRecording,
-} = useSensorRecorder();
+const { isRecording, audioUrl, audioBlob, duration, error, startRecording, stopRecording, clearRecording } = useAudioRecorder();
+const { isRecording, videoUrl, videoBlob, videoRef, duration, error, startRecording, stopRecording, clearRecording } = useVideoRecorder();
+const { isRecording, sensorData, duration, error, startRecording, stopRecording, clearRecording } = useSensorRecorder();
 ```
 
 ---
 
-## API Integration (`lib/api-client.ts`)
+## Browser requirements
 
-`lib/api-client.ts` sends `FormData` requests to `API_ENDPOINTS`:
+`navigator.mediaDevices.getUserMedia`, `MediaRecorder`, `DeviceMotionEvent`, `FormData` and `fetch`. Capture APIs need a secure context (HTTPS or localhost).
 
-- `submitDiagnosis({ audioFile, videoFile, sensorData })` → `POST ${API_BASE_URL}/diagnose`
-- `submitAudioDiagnosis(audioFile)` → `POST ${API_BASE_URL}/diagnose/audio-only`
-- `submitVideoDiagnosis(videoFile)` → `POST ${API_BASE_URL}/diagnose/video-only`
-- `submitSensorDiagnosis(sensorData)` → `POST ${API_BASE_URL}/diagnose/sensor-only`
-
-Expected response shape (`DiagnosisResponse`):
-
-```json
-{
-  "success": true,
-  "prediction": "asthma",
-  "confidence": 0.87,
-  "scores": {
-    "audio": 0.85,
-    "video": 0.89,
-    "sensor": 0.86
-  }
-}
-```
-
-### Optional Next.js App Router AI Endpoint (`app/api/diagnose/route.ts`)
-
-In addition to the Python/native FastAPI backends, `app/api/diagnose/route.ts` implements `POST /api/diagnose` inside Next.js using the Vercel AI SDK (`generateText` with `Output.object({ schema: aiAssessmentSchema })` and `anthropic/claude-sonnet-4.6`) to generate structured clinical-style educational assessments from a `DiagnosticSession` JSON payload (`{ session }`).
-
----
-
-## Browser Compatibility
-
-Required Web APIs:
-- `navigator.mediaDevices.getUserMedia` (audio/video capture)
-- `MediaRecorder` (media encoding)
-- `DeviceMotionEvent` (mobile/device accelerometer access)
-- `FormData` & `Fetch` API
+The bundled nginx sends `Permissions-Policy: microphone=(self), camera=(self), accelerometer=(self), gyroscope=(self)`.
 
 ---
 
 ## Troubleshooting
 
-- **API Connection Errors**: Ensure `backend/main.py` or `native/build/avchon_server` is listening on `http://localhost:8000` and verify `NEXT_PUBLIC_API_BASE_URL` in `.env.local`.
-- **Permission Denied**: Allow microphone/camera permissions in the browser; use `localhost` or HTTPS.
-- **No Sensor Data**: Desktop devices generally lack accelerometers; test on a mobile browser or send synthetic sensor JSON directly to the API.
-- **Port 3000 In Use**: If running Docker Compose Grafana on port `3000`, start Next.js on another port (`pnpm dev -- -p 3001`).
+| Problem | Fix |
+|---|---|
+| API connection errors | Check the backend is running and `NEXT_PUBLIC_API_BASE_URL`. In Docker open http://localhost, not :3000 |
+| CORS error in the console | Add the frontend origin to the backend's `CORS_ORIGINS` |
+| Permission denied | Allow mic/camera; use localhost or HTTPS |
+| No sensor data | Use a phone over HTTPS |
+| Port 3000 in use | Grafana now uses 3001 in Docker Compose; stop other servers on 3000 or run `pnpm dev -- -p 3002` |
 
 ---
 
-## Legal Notice
+## Legal notice
 
-**For Educational Use Only.** Does not provide medical diagnosis or replace professional medical advice.
+For educational use only. Does not provide medical diagnosis or replace professional medical advice.

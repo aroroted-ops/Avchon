@@ -16,10 +16,19 @@ Next.js 16 + React 19 web app (`RespiAI`) that records audio, video and motion-s
 
 ## Features
 
-1. **Audio recording** (`AudioRecorder`, `useAudioRecorder`): microphone capture with `MediaRecorder`, timer, playback, re-record. Browsers record webm/ogg; the backend decodes these with ffmpeg.
+1. **Audio** (`AudioRecorder`, `useAudioRecorder`):
+   - **Microphone:** captured with `MediaRecorder` in the browser's own format (webm/ogg/mp4; the backend decodes these with ffmpeg). Noise suppression and auto gain are switched off so breath sounds survive.
+   - **Upload:** any audio file (wav, webm, ogg, m4a, mp3, flac), for example a digital stethoscope recording.
+   - **Breathing / Cough switch:** sent as `audio_type`. Breathing (`lung`) gives the diagnosis plus crackle/wheeze findings; Cough gives the dry/wet cough type.
 2. **Video recording** (`VideoRecorder`, `useVideoRecorder`): webcam preview, recording, playback.
 3. **Motion sensor** (`SensorRecorder`, `useSensorRecorder`): `DeviceMotionEvent` accelerometer x/y/z (phones; needs HTTPS or localhost).
-4. **Diagnosis** (`DiagnosticSystem` → `DiagnosisResult`): sends any combination of the three inputs to the backend as `multipart/form-data` and shows prediction, confidence and per-modality scores.
+4. **Diagnosis** (`DiagnosticSystem` → `DiagnosisResult`): sends any combination of the three inputs to the backend as `multipart/form-data`. The results view shows:
+   - the predicted condition, its confidence, and every class's score;
+   - the cough type (dry/wet probability, number of coughs);
+   - crackle/wheeze findings, marked experimental;
+   - which inputs were skipped, a warning when the result is a placeholder (`mock`), and a research-use disclaimer.
+
+   `DiagnosticSystem` owns the three recorder hooks and passes them to the recorder components as `recorder` props, so it can submit what they captured.
 5. **AI assessment** (optional; `results-dashboard.tsx` → `app/api/diagnose/route.ts`): sends a `DiagnosticSession` (questionnaire, findings, vitals) to an LLM for a structured, educational summary.
 
 ---
@@ -86,12 +95,12 @@ See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 | Function | Request | Served by |
 |---|---|---|
-| `submitDiagnosis({audioFile, videoFile, sensorData})` | `POST ${API_BASE_URL}/diagnose` | Python backend and native server |
+| `submitDiagnosis({audioFile, audioFileName, audioType, videoFile, sensorData})` | `POST ${API_BASE_URL}/diagnose` | Python backend and native server |
 | `submitAudioDiagnosis`, `submitVideoDiagnosis`, `submitSensorDiagnosis` | `POST …/diagnose/audio-only`, `/video-only`, `/sensor-only` | **native server only** (not used by the UI) |
 
-`DiagnosticSystem` uses `submitDiagnosis`. Recorded audio is sent without `audio_type`, so the backend treats it as a **lung / breathing recording**. The cough model (`audio_type=cough`) is not yet reachable from the UI.
+`DiagnosticSystem` uses `submitDiagnosis`. It sends the audio with a file name whose extension matches the real format (for example `recording.webm`), plus `audio_type` from the Breathing / Cough switch. Server errors are shown with the backend's `detail` message.
 
-Backend response (fields the UI reads are `prediction`, `confidence`, `scores`):
+Backend response (`DiagnosisResponse` in `lib/api-client.ts`):
 
 ```json
 {
@@ -107,13 +116,7 @@ Backend response (fields the UI reads are `prediction`, `confidence`, `scores`):
 }
 ```
 
-### Known gaps with the current backend
-
-| Gap | Effect | Fix |
-|---|---|---|
-| `lib/config.ts` → `RESPIRATORY_CONDITIONS` lists the original 7 classes | The 3 backend classes (`chronic_respiratory_disease`, `acute_respiratory_infection`) have no display name or severity | Replace with the backend classes |
-| `DiagnosisResponse` type lacks `class_scores`, `findings`, `mock`, `modalities_*` | Crackle/wheeze findings and "mock" warnings are not shown | Extend the type and `DiagnosisResult` |
-| No cough recording mode | Dry/wet model unused by the UI | Add a cough option that sends `audio_type=cough` |
+A cough-only request returns `"prediction": null` and `findings.cough_type` (`type`, `confidence`, `wet_probability`, `coughs_detected`); the results view then leads with the cough type.
 
 ---
 
@@ -121,7 +124,10 @@ Backend response (fields the UI reads are `prediction`, `confidence`, `scores`):
 
 - `API_BASE_URL`: `process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'`
 - `API_ENDPOINTS`: `diagnose`, `diagnoseAudioOnly`, `diagnoseVideoOnly`, `diagnoseSensorOnly`
-- `RESPIRATORY_CONDITIONS`: display metadata, currently the 7 legacy classes (see above)
+- `RESPIRATORY_CONDITIONS`: display metadata for the backend's 3 classes (`healthy_lungs`, `chronic_respiratory_disease`, `acute_respiratory_infection`), with the diagnoses each covers
+- `LEGACY_CONDITIONS`: the original 7 classes, still returned by the native C++ server; `getConditionInfo()` looks in both
+- `COUGH_TYPES`: `cough_dry`, `cough_wet`
+- `AUDIO_TYPES`: labels and recording hints for the Breathing / Cough switch
 - `CONFIDENCE_LEVELS`:
 
 | Level | Range | Colour |

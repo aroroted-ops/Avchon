@@ -22,7 +22,7 @@ Avchon is a full-stack research system for respiratory analysis from audio, vide
   - **Recorders:** audio, video and sensor (`components/medical/*`, `hooks/use*Recorder.ts`).
   - **Workflow:** `DiagnosticSystem` sends the recordings to the backend's `POST /api/diagnose` and shows the result in `DiagnosisResult`.
 - **Optional AI assessment:** `app/api/diagnose/route.ts` (Vercel AI SDK + Zod, via the AI Gateway).
-- **Open item:** the frontend's label list still uses the 7 legacy classes.
+- **Audio input:** Breathing / Cough switch, microphone or file upload; results show class scores, cough type and crackle/wheeze findings.
 
 ### 2. Backend (`backend/`)
 - **Stack:** FastAPI, Uvicorn, PyTorch (PANNs), TensorFlow/Keras (video, sensor, optional CNN), librosa, scikit-learn, ffmpeg.

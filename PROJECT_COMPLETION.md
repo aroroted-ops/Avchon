@@ -12,9 +12,12 @@ Status of the repository across its layers. Last updated 5 December 2026.
 - [x] Intake and AI assessment views (`patient-questionnaire`, `results-dashboard`, …) and `app/api/diagnose/route.ts`
 - [x] API client and config (`lib/api-client.ts`, `lib/config.ts`)
 - [x] Docker image (`Dockerfile.frontend`, standalone output)
-- [ ] Update `RESPIRATORY_CONDITIONS` to the backend's 3 lung classes
-- [ ] Show `findings` (crackles, wheezes, cough type) and `mock` warnings in `DiagnosisResult`
-- [ ] Add a cough recording mode (`audio_type=cough`)
+- [x] `RESPIRATORY_CONDITIONS` updated to the backend's 3 lung classes (legacy 7 kept for the native server)
+- [x] `DiagnosisResult` shows class scores, cough type, crackle/wheeze findings, skipped inputs and `mock` warnings
+- [x] Breathing / Cough switch (`audio_type`) and audio file upload on the Audio tab
+- [x] Fixed: recorder components used their own hook copies, so **Get Diagnosis** never saw a recording
+- [x] Recordings sent with their real format (webm/ogg) instead of a mislabelled `audio/wav`; video falls back to webm where MP4 recording is unsupported
+- [ ] Add an ESLint config (`pnpm lint` fails: no config file)
 - [ ] Remove or reroute the single-modality calls (`/api/diagnose/audio-only` etc. exist only in the native server)
 
 ## 2. Backend (`backend/`)

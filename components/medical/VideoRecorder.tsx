@@ -3,11 +3,16 @@
 import React from 'react';
 import { Video, StopCircle, Play, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useVideoRecorder } from '@/hooks/useVideoRecorder';
+import type { VideoRecorderControls } from '@/hooks/useVideoRecorder';
 
-export function VideoRecorder() {
+interface VideoRecorderProps {
+  /** Recorder state owned by the parent, so the parent can submit the recording */
+  recorder: VideoRecorderControls;
+}
+
+export function VideoRecorder({ recorder }: VideoRecorderProps) {
   const { isRecording, videoUrl, videoRef, duration, error, startRecording, stopRecording, clearRecording } =
-    useVideoRecorder();
+    recorder;
 
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);

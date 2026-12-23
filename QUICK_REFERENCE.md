@@ -44,7 +44,7 @@ uv run uvicorn api:app --port 8002
 | Backend lung-sound model | `healthy_lungs`, `chronic_respiratory_disease`, `acute_respiratory_infection` |
 | Backend cough model (finding) | `cough_dry`, `cough_wet` |
 | Backend adventitious sounds (experimental) | crackle / wheeze probabilities |
-| Frontend labels (`lib/config.ts`), native backend port | legacy 7 classes: `healthy_lungs`, `asthma`, `pneumonia`, `cough_dry`, `cough_wet`, `hantavirus`, `bacterial_respiratory_disease` |
+| Native backend port (labels kept in `lib/config.ts` → `LEGACY_CONDITIONS`) | legacy 7 classes: `healthy_lungs`, `asthma`, `pneumonia`, `cough_dry`, `cough_wet`, `hantavirus`, `bacterial_respiratory_disease` |
 | Root `conditions.py`, native `avchon_cli` | `normal`, `bronchitis`, `asthma`, `pneumonia`, `copd`, `pleural_effusion`, `pneumothorax`, `pulmonary_edema` |
 
 ## Model results (unseen patients / clips)
@@ -166,7 +166,7 @@ pnpm lint && pnpm build
 | No crackle/wheeze findings | PANNs not loaded: `python prepare_datasets.py --download-panns`, install PyTorch |
 | Audio upload fails | Install ffmpeg |
 | TensorFlow install fails | Use Python 3.9–3.11 or Docker |
-| Frontend shows odd labels | `lib/config.ts` still has the 7 legacy classes |
+| Get Diagnosis stays greyed out | Finish recording (press Stop) or upload a file first |
 | Docker frontend can't reach API | Open http://localhost (nginx), not :3000 |
 | Grafana refuses to start | Set `GRAFANA_ADMIN_PASSWORD` in `.env` |
 

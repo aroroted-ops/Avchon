@@ -3,11 +3,16 @@
 import React from 'react';
 import { Activity, Play, Square, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useSensorRecorder } from '@/hooks/useSensorRecorder';
+import type { SensorRecorderControls } from '@/hooks/useSensorRecorder';
 
-export function SensorRecorder() {
+interface SensorRecorderProps {
+  /** Recorder state owned by the parent, so the parent can submit the data */
+  recorder: SensorRecorderControls;
+}
+
+export function SensorRecorder({ recorder }: SensorRecorderProps) {
   const { isRecording, sensorData, duration, error, startRecording, stopRecording, clearRecording } =
-    useSensorRecorder();
+    recorder;
 
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);

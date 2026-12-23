@@ -39,9 +39,11 @@ export function useVideoRecorder() {
         videoRef.current.srcObject = stream;
       }
 
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'video/mp4',
-      });
+      // Chrome/Firefox may not record MP4; use the first container the browser supports
+      const mimeType = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(
+        (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t),
+      );
+      const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
@@ -50,7 +52,7 @@ export function useVideoRecorder() {
       };
 
       mediaRecorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'video/mp4' });
+        const blob = new Blob(chunksRef.current, { type: mediaRecorder.mimeType || mimeType || 'video/webm' });
         const url = URL.createObjectURL(blob);
 
         setState((prev) => ({
@@ -127,3 +129,5 @@ export function useVideoRecorder() {
     clearRecording,
   };
 }
+
+export type VideoRecorderControls = ReturnType<typeof useVideoRecorder>;

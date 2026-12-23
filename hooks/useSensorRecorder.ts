@@ -115,3 +115,5 @@ export function useSensorRecorder() {
     clearRecording,
   };
 }
+
+export type SensorRecorderControls = ReturnType<typeof useSensorRecorder>;

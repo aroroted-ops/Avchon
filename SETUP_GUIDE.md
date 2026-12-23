@@ -292,7 +292,8 @@ pnpm lint && pnpm build
 
 ### Frontend
 - **Cannot reach the backend.** Check it is running and `NEXT_PUBLIC_API_BASE_URL` is set. In Docker use http://localhost, not :3000.
-- **Result labels look wrong.** `lib/config.ts` still lists the original 7 classes. The backend returns `healthy_lungs` / `chronic_respiratory_disease` / `acute_respiratory_infection`.
+- **Get Diagnosis is greyed out.** Press Stop after recording, or upload a file. The button stays disabled while a recording is in progress.
+- **Cough gives no diagnosis.** That's by design: in Cough mode the result is the cough type only. Switch to Breathing for the diagnosis.
 - **Microphone or camera blocked.** Allow permissions and use `localhost` or HTTPS.
 - **No accelerometer data.** Desktop browsers have no motion sensor. Test on a phone (HTTPS needed).
 

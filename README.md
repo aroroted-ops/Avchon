@@ -62,7 +62,7 @@ Deployment: Docker images for each service, Docker Compose (with nginx, Promethe
 
 Hantavirus and "bacterial respiratory disease" were removed: no public recordings exist for them. Results and limitations are in [backend/ml_models/weights/TRAINING_REPORT.md](backend/ml_models/weights/TRAINING_REPORT.md).
 
-**Out of sync:** the frontend's label list (`lib/config.ts`) and the native engine still show the original 7 classes (`healthy_lungs`, `asthma`, `pneumonia`, `cough_dry`, `cough_wet`, `hantavirus`, `bacterial_respiratory_disease`).
+The frontend shows these classes and findings, with a Breathing / Cough switch on its Audio tab. **Out of sync:** the native engine still uses the original 7 classes (`healthy_lungs`, `asthma`, `pneumonia`, `cough_dry`, `cough_wet`, `hantavirus`, `bacterial_respiratory_disease`); the frontend keeps their labels so native results still display.
 
 ### Root fusion engine (`conditions.py`) and native `avchon_cli` / `avchon_server` — 8 classes
 
